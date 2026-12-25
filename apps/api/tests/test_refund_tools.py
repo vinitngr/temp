@@ -100,6 +100,49 @@ def test_refund_status_phone_mismatch_is_a_text_result(admin_client: TestClient)
     assert "RFD-own" not in response.text
 
 
+def test_refund_tools_invalid_phone_is_a_structured_result(admin_client: TestClient) -> None:
+    headers = api_key_headers(admin_client)
+    for payload in (
+        {"phone": "not-a-phone"},
+        {"phone": "{{phone_number}}"},
+        {"phone": "   "},
+    ):
+        status_response = admin_client.post(STATUS_PATH, json=payload, headers=headers)
+        assert status_response.status_code == 200, status_response.text
+        assert status_response.json()["outcome"] == "invalid_phone"
+        assert "phone number" in status_response.json()["message"].lower()
+
+    created = admin_client.post(
+        CREATE_PATH,
+        json={
+            "phone": "not-a-phone",
+            "courseTitle": "Excel & Power BI for Finance Teams",
+            "reason": "A listed module is missing",
+            "idempotencyKey": "refund-tool-invalid-phone-001",
+        },
+        headers=headers,
+    )
+    assert created.status_code == 200, created.text
+    assert created.json()["outcome"] == "invalid_phone"
+    assert created.json()["refundId"] is None
+
+    bad_refund_phone = admin_client.post(
+        CREATE_PATH,
+        json={
+            "phone": "+919000000001",
+            "refundPhone": "not-a-phone",
+            "courseTitle": "Excel & Power BI for Finance Teams",
+            "reason": "A listed module is missing",
+            "idempotencyKey": "refund-tool-bad-refund-phone-001",
+        },
+        headers=headers,
+    )
+    assert bad_refund_phone.status_code == 200, bad_refund_phone.text
+    assert bad_refund_phone.json()["outcome"] == "invalid_phone"
+    with admin_client.app.state.session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(RefundRequest)) == 0
+
+
 def test_create_refund_request_reports_created_then_existing(admin_client: TestClient) -> None:
     course = create_course(admin_client, title="Applied AI Workflows")
     with admin_client.app.state.session_factory() as db:

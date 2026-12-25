@@ -4,12 +4,12 @@ import hashlib
 import json
 from uuid import uuid4
 
-from kflow_core import normalize_phone
 from kflow_db import TeamRequest, utcnow
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from kflow_api.plugins.errors import ApiError
+from kflow_api.plugins.tool_identity import canonical_tool_phone, is_unresolved_placeholder
 from kflow_api.schemas.team_requests import (
     TeamRequestOut,
     ToolTeamRequest,
@@ -19,12 +19,12 @@ from kflow_api.services.auth import AuthenticatedUser
 from kflow_api.services.contacts import find_contact_by_phone
 
 
-def _request_hash(payload: ToolTeamRequest, phone: str) -> str:
+def _request_hash(payload: ToolTeamRequest, phone: str, request_text: str) -> str:
     value = {
         "category": payload.category,
         "email": str(payload.email) if payload.email else None,
         "phone": phone,
-        "request": payload.request,
+        "request": request_text,
     }
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
@@ -67,12 +67,24 @@ def record_team_request(
     payload: ToolTeamRequest,
     conversation_phone: str | None,
 ) -> ToolTeamRequestResult:
-    phone = normalize_phone(payload.phone)
-    context_phone = normalize_phone(conversation_phone) if conversation_phone else None
-    if context_phone and context_phone != phone:
-        raise ApiError(422, "VALIDATION_ERROR", "Phone does not match the conversation")
+    try:
+        phone = canonical_tool_phone(payload.phone)
+    except ValueError as exc:
+        raise ApiError(422, "VALIDATION_ERROR", str(exc)) from exc
+    if conversation_phone and not is_unresolved_placeholder(conversation_phone):
+        try:
+            context_phone = canonical_tool_phone(conversation_phone)
+        except ValueError as exc:
+            raise ApiError(422, "VALIDATION_ERROR", str(exc)) from exc
+        if context_phone != phone:
+            raise ApiError(422, "VALIDATION_ERROR", "Phone does not match the conversation")
+    request_text = (payload.request or "").strip()
+    if len(request_text) < 3:
+        raise ApiError(422, "VALIDATION_ERROR", "Request must be at least 3 characters")
+    if len(request_text) > 600:
+        raise ApiError(422, "VALIDATION_ERROR", "Request must be at most 600 characters")
 
-    digest = _request_hash(payload, phone)
+    digest = _request_hash(payload, phone, request_text)
     existing = (
         db.scalar(
             select(TeamRequest).where(
@@ -105,7 +117,7 @@ def record_team_request(
         conversation_id=None,
         email=str(payload.email) if payload.email else (contact.email if contact else None),
         category=payload.category,
-        request=payload.request.strip(),
+        request=request_text,
     )
     db.add(row)
     db.commit()

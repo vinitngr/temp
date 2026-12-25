@@ -99,9 +99,22 @@ def _own_rows(db: Session, phone: str):
 def get_learner_context(
     db: Session, payload: ToolLearnerContextRequest, header_phone: str | None,
 ) -> ToolLearnerContextResponse:
-    phone = normalize_phone(tool_phone(header_phone, payload.phone))
-    if not phone.startswith("+") or not phone[1:].isdigit() or not 7 <= len(phone[1:]) <= 15:
-        raise ApiError(400, "VALIDATION_ERROR", "Provide a valid conversation phone number")
+    try:
+        phone = normalize_phone(tool_phone(header_phone, payload.phone))
+    except ApiError as error:
+        response = ToolLearnerContextResponse(
+            found=False,
+            matches=[],
+            hasMore=False,
+            asOf=utcnow(),
+            summary=error.message,
+            notes=[
+                "Use the conversation phone from the prompt (phone_number); do not use a number from the learner message.",
+            ],
+        )
+        if payload.format == "text":
+            response.result = error.message
+        return response
 
     enrollments, orders, demos, refunds = _own_rows(db, phone)
     by_enrollment = defaultdict(list)

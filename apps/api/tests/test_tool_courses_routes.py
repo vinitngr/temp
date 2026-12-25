@@ -68,6 +68,8 @@ def test_search_only_returns_live_courses_as_structured_json(admin_client: TestC
     assert course["nextBatchStart"] == "2026-12-15"
     assert course["demoAvailable"] is True
     assert course["description"] == "Practice spoken English for job interviews."
+    assert course["enrollable"] is True
+    assert "Open for enrollment" in course["enrollmentNote"]
     assert draft["id"] not in response.text
     assert "meet.google.com" not in response.text
     assert "Course-syllabus.pdf" not in response.text
@@ -150,6 +152,8 @@ def test_get_course_sections_are_structured_and_hide_meet_urls(admin_client: Tes
     assert over["nextBatchStart"] == "2026-12-15"
     assert over["demoAvailable"] is True
     assert overview_body["nextBatchStart"] == "2026-12-15"
+    assert overview_body["enrollable"] is True
+    assert "Open for enrollment" in overview_body["enrollmentNote"]
     assert overview_body["batches"] is None
     assert "meet.google.com" not in overview.text
 
@@ -173,6 +177,8 @@ def test_get_course_sections_are_structured_and_hide_meet_urls(admin_client: Tes
     assert batch["startTime"] == "19:30"
     assert batch["durationMinutes"] == 75
     assert batch["timezone"] == "Asia/Kolkata"
+    assert batch["enrollable"] is True
+    assert batch["enrollmentNote"] == "Open for enrollment."
     assert "meet.google.com" not in batches_response.text
 
     syllabus_response = admin_client.post(
@@ -211,6 +217,40 @@ def test_get_course_sections_are_structured_and_hide_meet_urls(admin_client: Tes
     assert full["demo"] is not None
     assert "Course-syllabus.pdf" not in full_response.text
     assert "meet.google.com" not in full_response.text
+
+
+def test_course_lookup_marks_running_batch_not_enrollable(admin_client: TestClient) -> None:
+    course = create_course(admin_client, publish=True, title="Kubernetes for Backend Developers")
+    batch_id = course["batches"][0]["id"]
+    patched = admin_client.patch(
+        f"/api/admin/courses/{course['id']}/batches/{batch_id}",
+        json={"status": "active"},
+    )
+    assert patched.status_code == 200, patched.text
+    headers = api_key_headers(admin_client)
+
+    search = admin_client.post(
+        "/api/tools/courses/search", json={"query": "Kubernetes"}, headers=headers
+    ).json()
+    searched = next(item for item in search["courses"] if item["id"] == course["id"])
+    assert searched["enrollable"] is False
+    assert "already running (active)" in searched["enrollmentNote"]
+
+    overview = admin_client.post(
+        "/api/tools/courses/get", json={"courseId": course["id"]}, headers=headers
+    ).json()
+    assert overview["enrollable"] is False
+    assert "already running (active)" in overview["enrollmentNote"]
+    assert overview["overview"]["enrollable"] is False
+
+    batches = admin_client.post(
+        "/api/tools/courses/get",
+        json={"courseId": course["id"], "section": "batches"},
+        headers=headers,
+    ).json()
+    assert batches["enrollable"] is False
+    assert batches["batches"][0]["enrollable"] is False
+    assert "already running (active)" in batches["batches"][0]["enrollmentNote"]
 
 
 def test_course_tool_never_returns_a_draft(admin_client: TestClient) -> None:

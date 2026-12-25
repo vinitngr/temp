@@ -96,8 +96,14 @@ def _result(escalation: Escalation, assigned_name: str | None = None) -> Escalat
 
 async def escalate(db: Session, config: Settings, payload: EscalateInput, header_phone: str | None, key) -> EscalateOutput:
     phone = normalize_phone(tool_phone(header_phone, payload.phone))
-    if not phone.startswith("+") or not phone[1:].isdigit() or not 7 <= len(phone[1:]) <= 15:
-        raise ApiError(400, "VALIDATION_ERROR", "Provide a valid conversation phone number")
+    if len((payload.summary or "").strip()) < 5:
+        raise ApiError(422, "VALIDATION_ERROR", "Summary must be at least 5 characters")
+    if payload.priority not in {"normal", "high", "urgent"}:
+        raise ApiError(422, "VALIDATION_ERROR", "Priority must be normal, high, or urgent")
+    if len(payload.tags) > 12:
+        raise ApiError(422, "VALIDATION_ERROR", "Use at most 12 tags")
+    if not 8 <= len((payload.idempotencyKey or "").strip()) <= 120:
+        raise ApiError(422, "VALIDATION_ERROR", "Idempotency key must be 8-120 characters")
     existing = db.scalar(select(Escalation).where(
         Escalation.org_id == DEFAULT_ORG_ID, Escalation.idempotency_key == payload.idempotencyKey,
     ))

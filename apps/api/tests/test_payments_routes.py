@@ -780,7 +780,25 @@ def test_tool_enroll_check_status_and_regenerate(admin_client: TestClient) -> No
             "batchId": batch_id,
         },
     )
-    assert raw.status_code == 400
+    assert raw.status_code == 200, raw.text
+    assert raw.json()["outcome"] == "not_allowed"
+    assert "phone" in raw.json()["summary"].lower()
+
+    # Invalid phone bodies are structured results, not HTTP errors.
+    invalid = admin_client.post(
+        "/api/tools/enroll_learner",
+        headers=headers,
+        json={
+            "name": "Asha Rao",
+            "phone": "not-a-phone",
+            "email": "asha@example.com",
+            "courseId": course["id"],
+            "batchId": batch_id,
+        },
+    )
+    assert invalid.status_code == 200, invalid.text
+    assert invalid.json()["outcome"] == "not_allowed"
+    assert "phone" in invalid.json()["summary"].lower()
 
     # Header/body phone mismatch is rejected.
     mismatch = admin_client.post(
@@ -794,8 +812,9 @@ def test_tool_enroll_check_status_and_regenerate(admin_client: TestClient) -> No
             "batchId": batch_id,
         },
     )
-    assert mismatch.status_code == 400
-    assert mismatch.json()["error"]["code"] == "PHONE_MISMATCH"
+    assert mismatch.status_code == 200, mismatch.text
+    assert mismatch.json()["outcome"] == "not_allowed"
+    assert "does not match" in mismatch.json()["summary"].lower()
 
     enrolled = admin_client.post(
         "/api/tools/enroll_learner",
@@ -864,7 +883,28 @@ def test_tool_enroll_check_status_and_regenerate(admin_client: TestClient) -> No
         headers=tool_headers(admin_client, "+917777777777"),
         json={"orderId": body["orderId"]},
     )
-    assert other.status_code == 404
+    assert other.status_code == 200, other.text
+    assert other.json()["order"] is None
+    assert "no payment order" in other.json()["summary"].lower()
+
+    # Invalid phone and missing courseId are readable in the summary too.
+    bad_status_phone = admin_client.post(
+        "/api/tools/check_payment_status",
+        headers=headers,
+        json={"phone": "not-a-phone", "courseId": course["id"]},
+    )
+    assert bad_status_phone.status_code == 200, bad_status_phone.text
+    assert bad_status_phone.json()["order"] is None
+    assert "phone" in bad_status_phone.json()["summary"].lower()
+
+    missing_course = admin_client.post(
+        "/api/tools/create_order",
+        headers=headers,
+        json={"phone": phone},
+    )
+    assert missing_course.status_code == 200, missing_course.text
+    assert missing_course.json()["outcome"] == "not_allowed"
+    assert "courseid" in missing_course.json()["summary"].lower()
 
     # Another number has no order for the course.
     other_course = admin_client.post(
@@ -921,6 +961,24 @@ def test_tool_enroll_check_status_and_regenerate(admin_client: TestClient) -> No
         contact = db.scalar(select(Contact).where(Contact.phone == phone))
         assert contact is not None
         assert contact.email == "asha@example.com"
+
+    # A literal placeholder in the phone argument is treated as absent so the
+    # valid conversation header still resolves the identity.
+    placeholder = admin_client.post(
+        "/api/tools/enroll_learner",
+        headers=tool_headers(admin_client, "+919555555555"),
+        json={
+            "name": "Placeholder Learner",
+            "phone": "{{phone_number}}",
+            "email": "placeholder@example.com",
+            "courseId": course["id"],
+            "batchId": batch_id,
+            "idempotencyKey": "wa-enroll-placeholder",
+        },
+    )
+    assert placeholder.status_code == 200, placeholder.text
+    assert placeholder.json()["outcome"] == "payment_ready"
+    assert placeholder.json()["paymentUrl"] is not None
 
 
 def test_tool_enroll_accepts_kipps_blank_name_and_optional_blanks(

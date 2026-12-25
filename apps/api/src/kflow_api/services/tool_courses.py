@@ -13,9 +13,10 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from kflow_core import topic_tokens
+from kflow_core import evaluate_enrollment, topic_tokens
 from kflow_db import Course, CourseBatch
 
+from kflow_api.config import Settings
 from kflow_api.plugins.errors import ApiError
 from kflow_api.schemas.course_outputs import CourseDemoOut
 from kflow_api.schemas.tool_courses import (
@@ -28,6 +29,7 @@ from kflow_api.schemas.tool_courses import (
     ToolSearchCoursesResponse,
 )
 from kflow_api.services.course_serializers import batch_enrollment_counts, demo_out
+from kflow_api.services.settings import enrollment_policy_of, get_workspace_settings
 
 
 def list_live_courses(db: Session) -> list[Course]:
@@ -70,6 +72,55 @@ def _next_start(open_batches: list[CourseBatch]) -> date | None:
     return starts[0] if starts else None
 
 
+def _enrollment_policy(db: Session, config: Settings) -> dict:
+    return enrollment_policy_of(get_workspace_settings(db, config))
+
+
+def _batch_enrollable(batch: CourseBatch, enrolled: int, policy: dict) -> bool:
+    decision = evaluate_enrollment(
+        course_status="Live",
+        batch_status=batch.status,
+        batch_capacity=batch.capacity,
+        enrolled_count=enrolled,
+        require_batch=False,
+        require_live_course=False,
+        enforce_capacity=bool(policy.get("enforceBatchCapacity", True)),
+    )
+    return decision.allowed
+
+
+def _batch_note(batch: CourseBatch, enrollable: bool) -> str:
+    if enrollable:
+        return "Open for enrollment."
+    if batch.status == "enrolling":
+        return "Not open for enrollment — this batch is full."
+    if batch.status == "active":
+        return "Not open for enrollment — this batch is already running (active)."
+    return f"Not open for enrollment — this batch is not enrolling (status: {batch.status})."
+
+
+def _course_enrollability(
+    course: Course, counts: dict[str, int], policy: dict,
+) -> tuple[bool, str]:
+    if not bool(policy.get("requireBatch", True)):
+        return True, "Open for enrollment — batch is not required."
+    open_batches = [
+        batch for batch in course.batches
+        if _batch_enrollable(batch, counts.get(batch.id, 0), policy)
+    ]
+    if open_batches:
+        if bool(policy.get("autoAssignDefaultBatch")):
+            return True, "Open for enrollment — an enrolling batch will be auto-assigned."
+        return True, "Open for enrollment — pass batchId of an enrolling batch."
+    if not course.batches:
+        return False, "Not open for enrollment — no batch is configured."
+    if any(batch.status == "enrolling" for batch in course.batches):
+        return False, "Not open for enrollment — the enrolling batch is full."
+    if any(batch.status == "active" for batch in course.batches):
+        return False, "Not open for enrollment — the batch is already running (active)."
+    return False, "Not open for enrollment — no batch is currently enrolling."
+
+
 def _course_search_score(
     course: Course,
     query_tokens: set[str],
@@ -105,8 +156,11 @@ def _course_search_score(
     return score
 
 
-def _summary_out(course: Course, counts: dict[str, int]) -> ToolCourseSummaryOut:
+def _summary_out(
+    course: Course, counts: dict[str, int], policy: dict,
+) -> ToolCourseSummaryOut:
     left, total, open_batches = _seats(course, counts)
+    enrollable, note = _course_enrollability(course, counts, policy)
     return ToolCourseSummaryOut(
         id=course.id,
         title=course.title,
@@ -120,10 +174,14 @@ def _summary_out(course: Course, counts: dict[str, int]) -> ToolCourseSummaryOut
         nextBatchStart=_next_start(open_batches),
         demoAvailable=bool(course.demo_enabled),
         description=_short(course.description) or None,
+        enrollable=enrollable,
+        enrollmentNote=note,
     )
 
 
-def search_courses(db: Session, payload: ToolSearchCoursesRequest) -> ToolSearchCoursesResponse:
+def search_courses(
+    db: Session, payload: ToolSearchCoursesRequest, config: Settings,
+) -> ToolSearchCoursesResponse:
     query = (payload.query or "").strip()
     mode = (payload.mode or "").strip()
     level = (payload.level or "").strip() or None
@@ -147,12 +205,17 @@ def search_courses(db: Session, payload: ToolSearchCoursesRequest) -> ToolSearch
             message = "No live courses are available right now. Offer to add the request to the waitlist."
         return ToolSearchCoursesResponse(courses=[], message=message)
 
+    policy = _enrollment_policy(db, config)
     return ToolSearchCoursesResponse(
-        courses=[_summary_out(course, batch_enrollment_counts(db, course.id)) for course in matches]
+        courses=[
+            _summary_out(course, batch_enrollment_counts(db, course.id), policy)
+            for course in matches
+        ]
     )
 
 
-def _batch_out(batch: CourseBatch, enrolled: int) -> ToolCourseBatchOut:
+def _batch_out(batch: CourseBatch, enrolled: int, policy: dict) -> ToolCourseBatchOut:
+    enrollable = _batch_enrollable(batch, enrolled, policy)
     return ToolCourseBatchOut(
         id=batch.id,
         name=batch.name,
@@ -166,15 +229,19 @@ def _batch_out(batch: CourseBatch, enrolled: int) -> ToolCourseBatchOut:
         startTime=batch.start_time,
         durationMinutes=batch.duration_minutes,
         timezone=batch.timezone,
+        enrollable=enrollable,
+        enrollmentNote=_batch_note(batch, enrollable),
     )
 
 
-def _batches_out(course: Course, counts: dict[str, int]) -> list[ToolCourseBatchOut]:
+def _batches_out(
+    course: Course, counts: dict[str, int], policy: dict,
+) -> list[ToolCourseBatchOut]:
     batches = sorted(
         course.batches,
         key=lambda batch: (batch.start_date or date.max, batch.id),
     )
-    return [_batch_out(batch, counts.get(batch.id, 0)) for batch in batches]
+    return [_batch_out(batch, counts.get(batch.id, 0), policy) for batch in batches]
 
 
 def _syllabus_out(course: Course) -> list[ToolCourseSyllabusOut]:
@@ -201,9 +268,13 @@ def _demo_out(demo: CourseDemoOut) -> ToolCourseDemoOut:
     )
 
 
-def get_course_result(db: Session, course: Course, section: str) -> ToolGetCourseResponse:
+def get_course_result(
+    db: Session, course: Course, section: str, config: Settings,
+) -> ToolGetCourseResponse:
     counts = batch_enrollment_counts(db, course.id)
+    policy = _enrollment_policy(db, config)
     _, _, open_batches = _seats(course, counts)
+    enrollable, note = _course_enrollability(course, counts, policy)
     demo = demo_out(course, list(course.demo_joiners))
     include_overview = section in ("overview", "all")
     include_batches = section in ("batches", "all")
@@ -213,9 +284,11 @@ def get_course_result(db: Session, course: Course, section: str) -> ToolGetCours
         courseId=course.id,
         title=course.title,
         section=section,
-        overview=_summary_out(course, counts) if include_overview else None,
-        batches=_batches_out(course, counts) if include_batches else None,
+        overview=_summary_out(course, counts, policy) if include_overview else None,
+        batches=_batches_out(course, counts, policy) if include_batches else None,
         nextBatchStart=_next_start(open_batches) if section in ("overview", "batches", "all") else None,
         syllabus=_syllabus_out(course) if include_syllabus else None,
         demo=_demo_out(demo) if include_demo else None,
+        enrollable=enrollable,
+        enrollmentNote=note,
     )

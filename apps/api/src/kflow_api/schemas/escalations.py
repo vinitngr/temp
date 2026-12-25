@@ -8,12 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class EscalateInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    phone: str = Field(min_length=5, max_length=40)
-    summary: str = Field(min_length=5, max_length=1000)
-    tags: list[str] = Field(default_factory=list, max_length=12)
-    priority: str = Field(default="normal", pattern="^(normal|high|urgent)$")
+    phone: str = ""
+    summary: str = Field(max_length=1000)
+    tags: list[str] = Field(default_factory=list)
+    priority: str = Field(default="normal")
     learnerName: str | None = Field(default=None, max_length=120)
-    idempotencyKey: str = Field(min_length=8, max_length=120)
+    idempotencyKey: str = ""
 
     @field_validator("tags", mode="before")
     @classmethod

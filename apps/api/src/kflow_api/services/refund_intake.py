@@ -5,10 +5,10 @@ from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from kflow_core.phone import normalize_phone
 from kflow_db import RefundCommand, RefundRequest
 
 from kflow_api.plugins.errors import ApiError
+from kflow_api.plugins.tool_identity import canonical_tool_phone, is_unresolved_placeholder
 from kflow_api.services.refund_evidence import assess, attach_order, match_contact, match_order
 from kflow_api.services.refund_effects import after_refund_commit, notification_intent, update_refund_tags
 from kflow_api.services.activity import KIPPS_ACTOR, actor_from_user, record_activity
@@ -26,9 +26,25 @@ class RefundIntakeResult:
 
 
 def intake_refund(db, config, payload, *, actor=None, conversation_phone=None) -> RefundIntakeResult:
-    conversation = normalize_phone(conversation_phone or payload.phone)
-    if conversation_phone and conversation != payload.phone:
+    try:
+        canonical_phone = canonical_tool_phone(payload.phone)
+        canonical_refund_phone = (
+            canonical_tool_phone(payload.refundPhone) if payload.refundPhone else None
+        )
+    except ValueError as exc:
+        raise ApiError(422, "VALIDATION_ERROR", str(exc)) from exc
+    if conversation_phone and not is_unresolved_placeholder(conversation_phone):
+        try:
+            conversation = canonical_tool_phone(conversation_phone)
+        except ValueError as exc:
+            raise ApiError(422, "VALIDATION_ERROR", str(exc)) from exc
+    else:
+        conversation = canonical_phone
+    if conversation != canonical_phone:
         raise ApiError(403, "FORBIDDEN", "Phone does not match conversation context")
+    payload = payload.model_copy(
+        update={"phone": canonical_phone, "refundPhone": canonical_refund_phone}
+    )
     phone = payload.refundPhone or payload.phone
     scope = actor.id if actor else f"tool:{conversation}"
     key = digest([scope, payload.idempotencyKey])

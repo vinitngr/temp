@@ -122,6 +122,25 @@ def test_context_summary_section_still_renders_guardrail_notes(admin_client: Tes
     assert "was dropped — mention it only if the learner asks" in text
 
 
+def test_context_invalid_phone_is_a_structured_result(admin_client: TestClient) -> None:
+    headers = api_key_headers(admin_client)
+    cases = [
+        ({"phone": "not-a-phone"}, headers, "invalid"),
+        ({"phone": "{{phone_number}}"}, headers, "missing"),
+        ({"phone": "+919000000001"}, {**headers, "X-Phone-Number": "+919000000002"}, "does not match"),
+    ]
+    for payload, request_headers, needle in cases:
+        response = admin_client.post(
+            "/api/tools/get_learner_context", json=payload, headers=request_headers
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["found"] is False
+        assert body["matches"] == []
+        assert needle in body["summary"].lower()
+        assert "phone" in body["summary"].lower()
+
+
 def test_context_requires_key_and_valid_filter(client: TestClient) -> None:
     assert client.post("/api/tools/get_learner_context", json={"phone": "+919000000001"}).status_code == 401
     headers = api_key_headers(client)

@@ -74,7 +74,8 @@ def _refund_values(db, row, event: str) -> tuple[str, ...]:
     name = contact.name if contact and row.identity_verified else "there"
     common = (name, row.id, row.course_title)
     if event == "refundApproved":
-        return (*common, f"₹{row.amount:,}")
+        # Live approved template order: name, amount, course, refund ID.
+        return (name, f"₹{row.amount:,}", row.course_title, row.id)
     if event in ("refundRejected", "refundNeedsInfo"):
         return (*common, row.decision_note)
     return common

@@ -44,6 +44,13 @@ _PROBLEMS = {
             "Ask the learner to message from the phone used for the purchase; do not try another phone.",
         ],
     ),
+    "invalid_phone": (
+        "I couldn't check or change refund details because the phone number in the request is missing or invalid.",
+        [
+            "Use the conversation phone from the prompt (phone_number) with an optional country code.",
+            "Do not invent a phone number or use a number mentioned in the learner's message.",
+        ],
+    ),
     "foreign_claim": (
         "A refund case already exists for this purchase, but it belongs to a different conversation, so I can't share or change its details here. A team member must verify ownership first.",
         [

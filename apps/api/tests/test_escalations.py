@@ -77,6 +77,43 @@ def open_load(client: TestClient, email: str) -> int:
     return next(m["openAssignments"] for m in members if m["email"] == email)
 
 
+def test_escalate_validation_failures_are_structured_results(client: TestClient) -> None:
+    headers = tool_headers(client)
+    base = {
+        "phone": "+919876543210",
+        "summary": "Learner wants a refund for a missing module.",
+        "tags": ["Refund"],
+        "priority": "high",
+        "idempotencyKey": "esc-invalid-1",
+    }
+    cases = [
+        ({**base, "phone": "not-a-phone"}, "esc-invalid-2", headers, "invalid"),
+        ({**base, "phone": "{{phone_number}}"}, "esc-invalid-3", headers, "missing"),
+        ({**base, "summary": "hi"}, "esc-invalid-4", headers, "at least 5"),
+        ({**base, "priority": "weird"}, "esc-invalid-5", headers, "priority"),
+        ({**base, "idempotencyKey": "abc"}, "esc-invalid-6", headers, "idempotency"),
+        ({**base, "tags": [f"t{i}" for i in range(13)]}, "esc-invalid-7", headers, "12"),
+        (
+            base,
+            "esc-invalid-1",
+            {**headers, "X-Phone-Number": "+919876543299"},
+            "does not match",
+        ),
+    ]
+    for payload, key, request_headers, needle in cases:
+        response = client.post(
+            "/api/tools/escalate_conversation", json=payload, headers=request_headers
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["ok"] is False
+        assert body["outcome"] == "rejected"
+        assert needle in body["message"].lower()
+        assert body["escalationId"] is None
+        with client.app.state.session_factory() as db:
+            assert db.scalar(select(Escalation).where(Escalation.idempotency_key == key)) is None
+
+
 def test_capacity_skips_member_falls_back_to_admins_and_releases_on_resolve(
     admin_client: TestClient, client: TestClient
 ) -> None:

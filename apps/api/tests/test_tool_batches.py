@@ -117,7 +117,10 @@ def test_batch_access_requires_enrollment_and_allowed_payment(admin_client: Test
     missing_phone = admin_client.post(
         PATH, json={"batchId": batch_id, "section": "access"}, headers=headers
     )
-    assert missing_phone.status_code == 400
+    assert missing_phone.status_code == 200, missing_phone.text
+    assert missing_phone.json()["access"]["allowed"] is False
+    assert "phone" in missing_phone.json()["access"]["reason"].lower()
+    assert missing_phone.json()["access"]["meetUrl"] is None
 
     stranger = admin_client.post(
         PATH,
@@ -194,7 +197,9 @@ def test_batch_rejects_unknown_draft_and_phone_mismatch(admin_client: TestClient
         },
         headers={**headers, "X-Phone-Number": "+919000000001"},
     )
-    assert mismatch_access.status_code == 400
+    assert mismatch_access.status_code == 200, mismatch_access.text
+    assert mismatch_access.json()["access"]["allowed"] is False
+    assert "does not match" in mismatch_access.json()["access"]["reason"].lower()
 
     unauthorized = admin_client.post(PATH, json={"batchId": course["batches"][0]["id"]})
     assert unauthorized.status_code == 401

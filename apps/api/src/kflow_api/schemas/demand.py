@@ -11,7 +11,7 @@ class ToolDemandRequest(BaseModel):
     """Learner name/email are NOT accepted here: phone maps to `contacts` on
     the backend, so the agent only sends the ask + optional preferences."""
 
-    topic: str = Field(min_length=2, max_length=200)
+    topic: str = Field(max_length=200)
     phone: str | None = Field(default=None, max_length=40)
     preferredMode: str | None = Field(default=None, max_length=40)
     level: str | None = Field(default=None, max_length=40)

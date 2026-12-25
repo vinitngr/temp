@@ -175,12 +175,21 @@ def get_batch(
         raise ApiError(404, "NOT_FOUND", f"No live batch with id {payload.batchId}")
 
     if payload.section == "access":
-        phone = normalize_phone(tool_phone(header_phone, payload.phone))
-        return _access_result(db, settings, batch, phone)
+        try:
+            phone = normalize_phone(tool_phone(header_phone, payload.phone))
+            return _access_result(db, settings, batch, phone)
+        except ApiError as error:
+            response = _base_response(batch, "access")
+            response.access = ToolBatchAccessOut(allowed=False, reason=error.message)
+            return response
 
-    phone = _optional_phone(header_phone, payload.phone)
-    if phone is not None:
-        _validate_phone(phone)
+    phone_error: str | None = None
+    try:
+        phone = _optional_phone(header_phone, payload.phone)
+        if phone is not None:
+            _validate_phone(phone)
+    except ApiError as error:
+        phone_error = error.message
 
     response = _base_response(batch, payload.section)
     if payload.section in ("overview", "schedule", "all"):
@@ -195,4 +204,6 @@ def get_batch(
             'Call get_batch with section="access" and the conversation phone '
             "to verify class access and get the Meet link."
         )
+    if phone_error:
+        response.note = phone_error
     return response

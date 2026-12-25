@@ -20,6 +20,8 @@ from kflow_core import (
 from kflow_db import Contact, Course, DemandEntry, DemandTopic, utcnow
 
 from kflow_api.config import Settings
+from kflow_api.plugins.errors import ApiError
+from kflow_api.plugins.tool_identity import resolve_tool_phone
 from kflow_api.schemas.demand import (
     ToolDemandMatchedCourseOut,
     ToolDemandRequest,
@@ -146,14 +148,28 @@ def record_demand(
 ) -> ToolDemandResponse:
     """Capture an unmet-course ask from Kipps. If a matching live course
     exists the agent is told about it and no demand row is written."""
-    topic_text = " ".join(payload.topic.split())
+    topic_text = " ".join((payload.topic or "").split())
+    if len(topic_text) < 2:
+        raise ApiError(400, "VALIDATION_ERROR", "Topic must be at least 2 characters")
+    if (
+        payload.budgetMin is not None
+        and payload.budgetMax is not None
+        and payload.budgetMin > payload.budgetMax
+    ):
+        raise ApiError(
+            400, "VALIDATION_ERROR", "budgetMin cannot be greater than budgetMax",
+        )
     # Conversation identity (middleware header) wins; the agent's `phone`
     # argument is the prompt-injected fallback. No phone still saves an
-    # anonymous demand.
-    raw_phone = (conversation_phone or payload.phone or "").strip()
-    phone = normalize_phone(raw_phone) if raw_phone else None
+    # anonymous demand. Invalid phones are rejected with a readable reason.
+    try:
+        phone = resolve_tool_phone(
+            conversation_phone, payload.phone, required=False,
+        )
+    except ValueError as exc:
+        raise ApiError(400, "VALIDATION_ERROR", str(exc)) from exc
 
-    course = _matching_course(db, topic_text)
+    course = _matching_course(db, topic_text,)
     if course is not None and course.status == "Live":
         return ToolDemandResponse(
             action="matched_course",

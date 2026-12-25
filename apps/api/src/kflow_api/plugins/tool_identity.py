@@ -19,9 +19,11 @@ a URL can never override the channel identity.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from kflow_core import normalize_phone
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
@@ -61,6 +63,62 @@ def is_unresolved_placeholder(value: str | None) -> bool:
     instead of as a phone number."""
     text = (value or "").strip()
     return text.startswith("{{") and text.endswith("}}")
+
+
+_PHONE_CHARS = re.compile(r"[+\d\s().-]+")
+
+
+def canonical_tool_phone(value: str | None) -> str:
+    """Canonicalize a conversation phone or raise a readable validation error.
+
+    Kipps agents do not recover well from raw HTTP errors, so callers turn this
+    ValueError into a normal success response with the reason in its message.
+    """
+    raw = (value or "").strip()
+    if not raw or is_unresolved_placeholder(raw) or not _PHONE_CHARS.fullmatch(raw):
+        raise ValueError(
+            "Phone number is invalid. Use the conversation phone from the prompt "
+            "(digits, optional + and country code)."
+        )
+    normalized = normalize_phone(raw)
+    digits = normalized[1:] if normalized.startswith("+") else ""
+    if not digits.isdigit() or not 7 <= len(digits) <= 15:
+        raise ValueError(
+            "Phone number is invalid. Use the conversation phone from the prompt "
+            "(digits, optional + and country code)."
+        )
+    return normalized
+
+
+def resolve_tool_phone(
+    header_phone: str | None,
+    body_phone: str | None,
+    *,
+    required: bool = True,
+) -> str | None:
+    """Resolve header/body conversation phones, rejecting mismatches.
+
+    A literal `{{...}}` placeholder is treated as absent (Kipps does not
+    interpolate headers). Body/header values are canonicalized before matching
+    so formatted and unformatted spellings of the same number agree.
+    """
+    header = "" if is_unresolved_placeholder(header_phone) else (header_phone or "").strip()
+    body = "" if is_unresolved_placeholder(body_phone) else (body_phone or "").strip()
+    canonical_header = canonical_tool_phone(header) if header else None
+    canonical_body = canonical_tool_phone(body) if body else None
+    if canonical_header and canonical_body and canonical_header != canonical_body:
+        raise ValueError(
+            "The phone in the request body does not match the conversation identity."
+        )
+    if canonical_header:
+        return canonical_header
+    if canonical_body:
+        return canonical_body
+    if required:
+        raise ValueError(
+            "Phone number is missing or invalid. Use the conversation phone from the prompt."
+        )
+    return None
 
 
 def tool_identity_of(request: Request) -> ToolIdentity:

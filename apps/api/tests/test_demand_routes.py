@@ -154,6 +154,57 @@ def test_fuzzy_keyword_merges_into_existing_topic(admin_client: TestClient) -> N
     assert second["waitlistCount"] == 2
 
 
+def test_waitlist_returns_readable_rejections_for_bad_input(
+    admin_client: TestClient,
+) -> None:
+    headers = api_key_headers(admin_client)
+    cases = [
+        ({"topic": "   ", "phone": "+919500000021"}, headers, "at least 2"),
+        ({"topic": " a ", "phone": "+919500000021"}, headers, "at least 2"),
+        (
+            {
+                "topic": "Camera rigs for creators",
+                "phone": "+919500000021",
+                "budgetMin": 500,
+                "budgetMax": 100,
+            },
+            headers,
+            "budgetmin",
+        ),
+        (
+            {"topic": "Camera rigs for creators", "phone": "not-a-phone"},
+            headers,
+            "phone",
+        ),
+        (
+            {"topic": "Camera rigs for creators", "phone": "+919500000022"},
+            {**headers, "X-Phone-Number": "+919500000021"},
+            "does not match",
+        ),
+    ]
+    for payload, request_headers, needle in cases:
+        response = admin_client.post(
+            "/api/tools/waitlist", json=payload, headers=request_headers
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["action"] == "not_saved"
+        assert body["demandId"] is None
+        assert needle in body["summary"].lower()
+    assert admin_client.get("/api/admin/demand").json()["demand"] == []
+
+    # Waitlist phone is optional, so an unresolved placeholder is ignored and
+    # recorded as an anonymous demand instead of rejecting the tool call.
+    placeholder = admin_client.post(
+        "/api/tools/waitlist",
+        json={"topic": "Camera rigs for creators", "phone": "{{phone_number}}"},
+        headers=headers,
+    )
+    assert placeholder.status_code == 200, placeholder.text
+    assert placeholder.json()["action"] == "created"
+    assert placeholder.json()["addedToWaitlist"] is False
+
+
 def test_live_course_match_returns_course_and_skips_demand(admin_client: TestClient) -> None:
     create_course(admin_client, publish=True, title="Kubernetes for developers")
     headers = api_key_headers(admin_client)

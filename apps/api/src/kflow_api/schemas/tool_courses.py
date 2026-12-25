@@ -37,6 +37,8 @@ class ToolCourseSummaryOut(BaseModel):
     nextBatchStart: date | None = None
     demoAvailable: bool = False
     description: str | None = None
+    enrollable: bool = False
+    enrollmentNote: str | None = None
 
 
 class ToolCourseBatchOut(BaseModel):
@@ -52,6 +54,8 @@ class ToolCourseBatchOut(BaseModel):
     startTime: str | None = None
     durationMinutes: int = 0
     timezone: str | None = None
+    enrollable: bool = False
+    enrollmentNote: str | None = None
 
 
 class ToolCourseSyllabusOut(BaseModel):
@@ -83,3 +87,5 @@ class ToolGetCourseResponse(BaseModel):
     nextBatchStart: date | None = None
     syllabus: list[ToolCourseSyllabusOut] | None = None
     demo: ToolCourseDemoOut | None = None
+    enrollable: bool = False
+    enrollmentNote: str | None = None

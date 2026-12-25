@@ -11,7 +11,8 @@ from fastapi import APIRouter, Depends
 from kflow_db import ApiKey
 from sqlalchemy.orm import Session
 
-from kflow_api.plugins.dependencies import get_db, require_tool_key
+from kflow_api.config import Settings
+from kflow_api.plugins.dependencies import get_db, get_settings, require_tool_key
 from kflow_api.schemas.tool_courses import (
     ToolGetCourseRequest,
     ToolGetCourseResponse,
@@ -30,15 +31,17 @@ router = APIRouter()
     summary="Search live courses",
     description=(
         "Rank up to 5 live courses by topic/query. `mode` is a hard filter; "
-        "`level` and `category` are soft ranking hints. Returns compact text."
+        "`level` and `category` are soft ranking hints. Each course includes "
+        "`enrollable` and `enrollmentNote`; only offer enrollment when enrollable is true."
     ),
 )
 def search_courses(
     payload: ToolSearchCoursesRequest,
     key: ApiKey = Depends(require_tool_key),
     db: Session = Depends(get_db),
+    config: Settings = Depends(get_settings),
 ) -> ToolSearchCoursesResponse:
-    return tool_service.search_courses(db, payload)
+    return tool_service.search_courses(db, payload, config)
 
 
 @router.post(
@@ -48,13 +51,15 @@ def search_courses(
     summary="Get one live course section",
     description=(
         "Fetch one compact section (overview, batches, syllabus, demo, or all) "
-        "for a live course. Never returns files, learner data, or Meet URLs."
+        "for a live course. Never returns files, learner data, or Meet URLs. "
+        "`enrollable`/`enrollmentNote` say whether the course can be enrolled now."
     ),
 )
 def get_course(
     payload: ToolGetCourseRequest,
     key: ApiKey = Depends(require_tool_key),
     db: Session = Depends(get_db),
+    config: Settings = Depends(get_settings),
 ) -> ToolGetCourseResponse:
     course = tool_service.live_course_or_404(db, payload.courseId)
-    return tool_service.get_course_result(db, course, payload.section)
+    return tool_service.get_course_result(db, course, payload.section, config)

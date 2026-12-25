@@ -18,8 +18,8 @@ RequestCategory = Literal[
 class ToolTeamRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    phone: str = Field(min_length=5, max_length=40)
-    request: str = Field(min_length=3, max_length=600)
+    phone: str = ""
+    request: str = ""
     email: EmailStr | None = Field(default=None, max_length=320)
     category: RequestCategory = "other"
     idempotencyKey: str | None = Field(default=None, max_length=160)

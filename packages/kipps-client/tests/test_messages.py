@@ -121,12 +121,12 @@ def test_send_notification_fills_refund_template_body() -> None:
     client.messages.send_notification(
         agent_uuid="7d3c7f3a-9d2e-4f0a-8b1c-1234567890ab",
         whatsapp_number="919800000000", to="919876543210",
-        event="refundApproved", values=("Rohan", "RFD-1", "Python", "₹1,499"),
+        event="refundApproved", values=("Rohan", "₹1,499", "Python", "RFD-1"),
     )
 
     payload = transport.calls[0]["json"]
     assert payload["template_name"] == "refund_approved"
-    assert payload["parameters"] == {"body": ["Rohan", "RFD-1", "Python", "₹1,499"]}
+    assert payload["parameters"] == {"body": ["Rohan", "₹1,499", "Python", "RFD-1"]}
     assert "template_components" not in payload
 
 

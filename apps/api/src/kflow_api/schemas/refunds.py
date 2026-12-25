@@ -2,7 +2,6 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from kflow_core.phone import normalize_phone
 
 ReasonCode = Literal["not_as_described", "schedule_conflict", "access_issue", "duplicate_charge", "financial", "other"]
 RefundStatus = Literal["AI_TRIAGE", "MANUAL_REVIEW", "IN_PROCESS", "COMPLETED", "DECLINED"]
@@ -10,8 +9,8 @@ RefundStatus = Literal["AI_TRIAGE", "MANUAL_REVIEW", "IN_PROCESS", "COMPLETED", 
 
 class RefundCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    phone: str = Field(min_length=5, max_length=40)
-    refundPhone: str | None = Field(None, min_length=5, max_length=40)
+    phone: str = Field(default="", max_length=40)
+    refundPhone: str | None = Field(None, max_length=40)
     reason: str = Field(min_length=3, max_length=2000)
     reasonCode: ReasonCode = "other"
     courseId: str | None = Field(None, min_length=1, max_length=36)
@@ -26,19 +25,6 @@ class RefundCreate(BaseModel):
         if isinstance(value, str) and not value.strip():
             return None
         return value
-
-    @field_validator("phone", "refundPhone")
-    @classmethod
-    def valid_phone(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        import re
-        if not re.fullmatch(r"[+\d\s().-]+", value):
-            raise ValueError("Use a phone number including its country code")
-        normalized = normalize_phone(value)
-        if not 8 <= len(normalized[1:]) <= 15:
-            raise ValueError("Phone must contain 8–15 digits")
-        return normalized
 
 
 class RefundAction(BaseModel):
@@ -187,6 +173,7 @@ class RefundToolResult(BaseModel):
         "status",
         "not_found",
         "phone_mismatch",
+        "invalid_phone",
         "missing_reference",
         "foreign_claim",
         "conflict",
@@ -201,12 +188,19 @@ class RefundToolResult(BaseModel):
 
 class RefundStatusRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    phone: str = Field(min_length=5, max_length=40)
+    phone: str = Field(default="", max_length=40)
     requestId: str | None = Field(None, min_length=1, max_length=36)
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def _strip_phone(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("requestId", mode="before")
     @classmethod
     def _empty_to_none(cls, value: object) -> object:
-        if isinstance(value, str) and not value.strip():
-            return None
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                return None
         return value

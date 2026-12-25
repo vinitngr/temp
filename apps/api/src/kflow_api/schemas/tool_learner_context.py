@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class ToolLearnerContextRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    phone: str = Field(min_length=5, max_length=40)
+    phone: str = Field(default="", max_length=40)
     section: Literal["summary", "courses", "demos", "payments", "refunds", "all"] = "summary"
     query: str | None = Field(default=None, min_length=1, max_length=200)
     courseId: str | None = Field(default=None, min_length=1, max_length=36)

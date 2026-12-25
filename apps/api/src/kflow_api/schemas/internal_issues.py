@@ -2,32 +2,33 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 class ToolInternalIssueRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    issue: str = Field(min_length=10, max_length=2000)
-    category: Literal[
-        "course_info",
-        "meet_link",
-        "payment",
-        "enrollment",
-        "tool_error",
-        "other",
-    ]
-    severity: Literal["low", "normal", "high"] = "normal"
-    courseId: str | None = Field(default=None, max_length=36)
-    batchId: str | None = Field(default=None, max_length=36)
-    phone: str | None = Field(default=None, max_length=40)
+    issue: str = ""
+    category: str = "other"
+    severity: str = "normal"
+    courseId: str | None = None
+    batchId: str | None = None
+    phone: str | None = None
+
+    @field_validator("issue", "category", "severity", "phone", mode="before")
+    @classmethod
+    def _strip_text(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
     @field_validator("courseId", "batchId", "phone", mode="before")
     @classmethod
     def _blank_to_none(cls, value):
-        if isinstance(value, str) and not value.strip():
-            return None
-        return value.strip() if isinstance(value, str) else value
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
 
 
 class ToolInternalIssueResult(BaseModel):

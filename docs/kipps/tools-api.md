@@ -448,16 +448,21 @@ ranking hints. Only Live courses are returned, up to 5.
       "seatsTotal": 30,
       "nextBatchStart": "2026-12-15",
       "demoAvailable": false,
-      "description": "Hands-on backend cohort."
+      "description": "Hands-on backend cohort.",
+      "enrollable": true,
+      "enrollmentNote": "Open for enrollment — pass batchId of an enrolling batch."
     }
   ],
   "message": null
 }
 ```
 
-Structured JSON with up to 5 live courses. If nothing matches, `courses` is
-empty and `message` explains that no match was found and suggests the waitlist;
-no demand is created here — use `join_waitlist`.
+Structured JSON with up to 5 live courses. Each course includes `enrollable`
+and `enrollmentNote` from the workspace enrollment policy; only an enrolling
+batch with a free seat makes the course enrollable (a running `active` batch is
+not). If nothing matches, `courses` is empty and `message` explains that no
+match was found and suggests the waitlist; no demand is created here — use
+`join_waitlist`.
 
 ---
 
@@ -495,19 +500,25 @@ Only Live courses are available; draft/internal courses return `NOT_FOUND`.
     "seatsTotal": 30,
     "nextBatchStart": "2026-12-15",
     "demoAvailable": false,
-    "description": "Hands-on backend cohort."
+    "description": "Hands-on backend cohort.",
+    "enrollable": true,
+    "enrollmentNote": "Open for enrollment — pass batchId of an enrolling batch."
   },
   "batches": null,
   "nextBatchStart": "2026-12-15",
   "syllabus": null,
-  "demo": null
+  "demo": null,
+  "enrollable": true,
+  "enrollmentNote": "Open for enrollment — pass batchId of an enrolling batch."
 }
 ```
 
-Structured JSON for the requested section only. The `batches` section includes
-each batch `id`, `name`, `status`, `capacity`, `enrolled`, `seatsLeft`, dates,
-`days`, `startTime`, `durationMinutes`, and `timezone` so the agent can pass the
-selected `batchId` to `enroll_learner`; use `get_batch` for a specific batch's
+Structured JSON for the requested section only. Top-level and overview results
+include `enrollable`/`enrollmentNote` computed from workspace enrollment policy.
+The `batches` section includes each batch `id`, `name`, `status`, `capacity`,
+`enrolled`, `seatsLeft`, dates, `days`, `startTime`, `durationMinutes`,
+`timezone`, `enrollable`, and `enrollmentNote` so the agent can pass the
+selected enrolling `batchId` to `enroll_learner`; use `get_batch` for a specific batch's
 holidays and gated Meet access. `syllabus` returns module `order`, `title`, and
 `summary`; `demo` returns `enabled`, `capacity`, `seatsLeft`, and `nextSession`.
 Files, learner data, other internal fields, and Meet URLs are never returned.

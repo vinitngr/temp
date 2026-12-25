@@ -66,7 +66,7 @@ _BODY_LABELS: dict[str, list[tuple[str, str]]] = {
     "demoReminder": [("learner_name", "Learner name"), ("course_title", "Course title"), ("date_time", "Date & time"), ("meet_url", "Meet URL")],
     "classStartingSoon": [("learner_name", "Learner name"), ("course_title", "Course title"), ("date_time", "Date & time"), ("meet_url", "Meet URL")],
     "refundReceived": [("learner_name", "Learner name"), ("request_id", "Request ID"), ("course_title", "Course title")],
-    "refundApproved": [("learner_name", "Learner name"), ("request_id", "Request ID"), ("course_title", "Course title"), ("amount", "Amount")],
+    "refundApproved": [("learner_name", "Learner name"), ("amount", "Amount"), ("course_title", "Course title"), ("request_id", "Request ID")],
     "refundRejected": [("learner_name", "Learner name"), ("request_id", "Request ID"), ("course_title", "Course title"), ("note", "Note")],
     "refundNeedsInfo": [("learner_name", "Learner name"), ("request_id", "Request ID"), ("course_title", "Course title"), ("note", "Note")],
     "batchLinkUpdated": [("learner_name", "Learner name"), ("course_title", "Course title"), ("batch_name", "Batch name"), ("meet_url", "Meet URL")],

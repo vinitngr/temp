@@ -130,6 +130,65 @@ def test_resolving_request_records_teammate_and_reopen_clears_current_resolution
     assert reopened.json()["resolvedAt"] is None
 
 
+def test_team_help_validation_failures_are_structured_results(
+    admin_client: TestClient,
+) -> None:
+    headers = api_key_headers(admin_client)
+    base = {
+        "phone": "+919876543210",
+        "request": "Please help with my certificate.",
+        "category": "certificate",
+    }
+    bad_cases = [
+        ({**base, "phone": "not-a-phone"}, headers, "invalid"),
+        ({**base, "phone": "{{phone_number}}"}, headers, "invalid"),
+        ({**base, "request": "   "}, headers, "at least 3"),
+        ({**base, "request": " ab "}, headers, "at least 3"),
+        (base, {**headers, "X-Phone-Number": "+919876543299"}, "does not match"),
+    ]
+    for payload, request_headers, needle in bad_cases:
+        response = admin_client.post(
+            "/api/tools/team_help", json=payload, headers=request_headers
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["ok"] is True
+        assert body["outcome"] == "rejected"
+        assert needle in body["message"].lower()
+        assert body["requestId"] is None
+    assert admin_client.get("/api/admin/requests").json()["requests"] == []
+
+
+def test_report_issue_validation_failures_are_structured_results(
+    admin_client: TestClient,
+) -> None:
+    headers = api_key_headers(admin_client)
+    base = {
+        "issue": "The payment link does not open for the learner.",
+        "category": "payment",
+        "severity": "normal",
+        "phone": "+919876543210",
+    }
+    cases = [
+        ({**base, "issue": "   "}, headers, "required"),
+        ({**base, "issue": "short"}, headers, "at least 10"),
+        ({**base, "category": "nonsense"}, headers, "category"),
+        ({**base, "severity": "nonsense"}, headers, "severity"),
+        ({**base, "phone": "not-a-phone"}, headers, "phone"),
+        (base, {**headers, "X-Phone-Number": "+919876543299"}, "does not match"),
+    ]
+    for payload, request_headers, needle in cases:
+        response = admin_client.post(
+            "/api/tools/report_issue", json=payload, headers=request_headers
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["ok"] is True
+        assert body["outcome"] == "rejected"
+        assert needle in body["message"].lower()
+        assert body["reference"] is None
+
+
 def test_idempotency_key_cannot_be_reused_for_another_request(admin_client: TestClient) -> None:
     headers = api_key_headers(admin_client)
     payload = {

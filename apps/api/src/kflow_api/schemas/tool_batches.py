@@ -15,7 +15,7 @@ class ToolBatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     batchId: str = Field(min_length=1, max_length=36)
-    phone: str | None = Field(default=None, min_length=5, max_length=40)
+    phone: str | None = Field(default=None, max_length=40)
     section: BatchSection = "overview"
 
 

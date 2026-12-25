@@ -97,11 +97,17 @@ def test_auth_identity_and_validation(admin_client):
     _, payload, headers = setup(admin_client)
     assert admin_client.post(PATH, json=payload).status_code == 401
     mismatch = {**headers, 'X-Phone-Number': '+919876543299'}
-    assert admin_client.post(PATH, json=payload, headers=mismatch).status_code == 400
+    mismatch_response = admin_client.post(PATH, json=payload, headers=mismatch)
+    assert mismatch_response.status_code == 200, mismatch_response.text
+    assert mismatch_response.json()['outcome'] == 'rejected'
+    assert 'does not match' in mismatch_response.json()['message']
     for overrides in ({'email': None}, {'name': '  '}, {'email': 'bad'}):
         assert admin_client.post(PATH, json={**payload, **overrides}, headers=headers).status_code == 422
     for phone in ('{{phone_number}}', 'unknown'):
-        assert admin_client.post(PATH, json={**payload, 'phone': phone}, headers=headers).status_code == 400
+        response = admin_client.post(PATH, json={**payload, 'phone': phone}, headers=headers)
+        assert response.status_code == 200, response.text
+        assert response.json()['outcome'] == 'rejected'
+        assert 'phone' in response.json()['message'].lower()
 
 
 def test_attendance_cap_and_rejected_request_are_preserved(admin_client):

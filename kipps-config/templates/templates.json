@@ -26,14 +26,14 @@
     "components": [
       {
         "type": "BODY",
-        "text": "Hi {{1}}, your refund request {{2}} for {{3}} has been approved. The amount of {{4}} will be credited to your original payment method within 5-7 business days.",
+        "text": "Good news, {{1}}. Your refund of {{2}} for {{3}} has been approved. It should reach your original payment method in 5-7 working days. Reference: {{4}}. Thank you for your patience.",
         "example": {
           "body_text": [
             [
               "Rohan",
-              "R-1042",
+              "\u20b91,499",
               "Data Science with Python",
-              "\u20b91,499"
+              "RFD-1042"
             ]
           ]
         }

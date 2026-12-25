@@ -16,7 +16,7 @@ from kflow_db import Contact, Course, Enrollment, Order
 
 from kflow_api.config import Settings
 from kflow_api.plugins.errors import ApiError
-from kflow_api.plugins.tool_identity import is_unresolved_placeholder
+from kflow_api.plugins.tool_identity import resolve_tool_phone
 from kflow_api.schemas.tool_payments import (
     ToolEnrollRequest,
     ToolEnrollResponse,
@@ -38,27 +38,17 @@ def tool_phone(header_phone: str | None, body_phone: str | None) -> str:
     conversation the call serves. When both are present they must agree — a
     mismatch means the agent sent the wrong number.
     """
-    header = (header_phone or "").strip()
-    body = (body_phone or "").strip()
-    if is_unresolved_placeholder(header):
-        header = ""
-    if is_unresolved_placeholder(body):
-        body = ""
-    if header and body and header != body:
-        raise ApiError(
-            400,
-            "PHONE_MISMATCH",
-            "The phone in the request body does not match the conversation identity",
-        )
-    if header:
-        return header
-    if body:
-        return body
-    raise ApiError(
-        400,
-        "MISSING_PHONE_IDENTITY",
-        "Send the X-Phone-Number header or the phone argument for the conversation this call belongs to",
-    )
+    try:
+        return resolve_tool_phone(header_phone, body_phone, required=True)  # type: ignore[return-value]
+    except ValueError as exc:
+        message = str(exc)
+        if "does not match" in message:
+            code = "PHONE_MISMATCH"
+        elif message.startswith("Phone number is missing"):
+            code = "MISSING_PHONE_IDENTITY"
+        else:
+            code = "VALIDATION_ERROR"
+        raise ApiError(400, code, message) from exc
 
 
 def contact_for_phone(db: Session, phone: str) -> Contact | None:
@@ -185,7 +175,12 @@ def enroll_learner(
     payload: ToolEnrollRequest,
     header_phone: str | None,
 ) -> ToolEnrollResponse:
-    phone = tool_phone(header_phone, payload.phone)
+    try:
+        phone = tool_phone(header_phone, payload.phone)
+    except ApiError as error:
+        return ToolEnrollResponse(
+            tool="enroll_learner", outcome="not_allowed", summary=error.message,
+        )
     payload.phone = phone
     existing = contact_for_phone(db, phone)
     if not payload.name:
@@ -244,7 +239,17 @@ def create_order(
     payload: ToolOrderRequest,
     header_phone: str | None,
 ) -> ToolEnrollResponse:
-    phone = tool_phone(header_phone, payload.phone)
+    try:
+        phone = tool_phone(header_phone, payload.phone)
+    except ApiError as error:
+        return ToolEnrollResponse(
+            tool="create_order", outcome="not_allowed", summary=error.message,
+        )
+    if not payload.courseId:
+        return _friendly_tool_error(
+            db, ApiError(400, "VALIDATION_ERROR", "courseId is required to create a payment order"),
+            tool="create_order",
+        )
     course = db.get(Course, payload.courseId or "")
     if course is None:
         return _friendly_tool_error(
@@ -297,8 +302,13 @@ def payment_status(
     payload: ToolOrderRequest,
     header_phone: str | None,
 ) -> ToolOrderStatusResponse:
-    phone = tool_phone(header_phone, payload.phone)
-    order = phone_locked_order(db, phone, payload)
+    try:
+        phone = tool_phone(header_phone, payload.phone)
+        order = phone_locked_order(db, phone, payload)
+    except ApiError as error:
+        return ToolOrderStatusResponse(
+            tool="check_payment_status", order=None, summary=error.message,
+        )
     if order is None:
         return ToolOrderStatusResponse(
             tool="check_payment_status",
@@ -334,8 +344,13 @@ def regenerate_link(
     payload: ToolOrderRequest,
     header_phone: str | None,
 ) -> ToolEnrollResponse:
-    phone = tool_phone(header_phone, payload.phone)
-    order = phone_locked_order(db, phone, payload)
+    try:
+        phone = tool_phone(header_phone, payload.phone)
+        order = phone_locked_order(db, phone, payload)
+    except ApiError as error:
+        return ToolEnrollResponse(
+            tool="regenerate_payment_link", outcome="not_allowed", summary=error.message,
+        )
     if order is None:
         return ToolEnrollResponse(
             tool="regenerate_payment_link",

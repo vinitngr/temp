@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 from kflow_api.config import Settings
 from kflow_api.services import learner_messages
+from kflow_api.services.refund_effects import _refund_values
 
 
 def test_notification_toggle_is_checked_before_kipps_send(monkeypatch):
@@ -41,3 +42,16 @@ def test_enabled_notification_uses_the_existing_client(monkeypatch):
         "to": "+919876543210", "event": "refundReceived",
         "values": ("there", "RFD-1", "Python"),
     }]
+
+
+def test_refund_approved_values_match_live_template_order():
+    contact = SimpleNamespace(name="Vinit")
+    db = SimpleNamespace(get=lambda model, pk: contact)
+    row = SimpleNamespace(
+        contact_id="c-1", identity_verified=True, id="RFD-123",
+        course_title="Fraud Analytics with SQL", amount=4000,
+    )
+
+    assert _refund_values(db, row, "refundApproved") == (
+        "Vinit", "₹4,000", "Fraud Analytics with SQL", "RFD-123",
+    )

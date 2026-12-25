@@ -65,9 +65,14 @@ def _result(course: Course, joiner: DemoJoiner, send_link: bool) -> ToolDemoResp
 
 def request_demo(db: Session, settings: Settings, payload: ToolDemoRequest,
                  header_phone: str | None) -> ToolDemoResponse:
-    phone = normalize_phone(tool_phone(header_phone, payload.phone))
-    if not phone.startswith("+") or not phone[1:].isdigit() or not 7 <= len(phone[1:]) <= 15:
-        raise ApiError(400, "VALIDATION_ERROR", "Provide a valid conversation phone number")
+    try:
+        phone = normalize_phone(tool_phone(header_phone, payload.phone))
+    except ApiError as error:
+        return ToolDemoResponse(
+            outcome="rejected",
+            courseId=payload.courseId,
+            message=error.message,
+        )
     policy = demo_policy_of(get_workspace_settings(db, settings))
     # Serialize registrations per course, including on SQLite where FOR UPDATE
     # is ignored. The reservation count and duplicate check share this transaction.
