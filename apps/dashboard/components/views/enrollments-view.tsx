@@ -3,11 +3,14 @@
 import { ContactDetail } from "@/components/ui/contact-detail";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useKFlow } from "@/hooks/use-kflow";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useEnrollments } from "@/hooks/use-enrollments";
+import { ContactLink } from "@/components/ui/contact-link";
 import { messageOf } from "@/lib/course-api";
-import { EnrollmentModal } from "@/components/modals/enrollment-modal";
+import { EnrollmentModal, type EnrollmentPrefill } from "@/components/modals/enrollment-modal";
+import { DemoPendingPanel } from "@/components/views/enrollments/demo-pending-panel";
 import { EnrollmentDetailModal } from "@/components/modals/enrollment-detail-modal";
 import { Button, Chip, Kpi, Pill } from "@/components/ui/primitives";
 import { Icon } from "@/components/ui/icons";
@@ -53,25 +56,109 @@ function paymentPill(row: EnrollmentRowInfo) {
   return <Pill tone="warn">Awaiting</Pill>;
 }
 
-export function EnrollmentsView({ focusEnrollmentId, focusOrderId }: { focusEnrollmentId?: string; focusOrderId?: string }) {
+function RowActions({
+  row,
+  busy,
+  onRegenerate,
+  onMarkPaid,
+  onDrop,
+  onOpen,
+}: {
+  row: EnrollmentRowInfo;
+  busy: boolean;
+  onRegenerate: () => void;
+  onMarkPaid: () => void;
+  onDrop: () => void;
+  onOpen: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative flex items-center justify-end gap-1.5">
+      <button className="inline-flex h-7 items-center rounded-md border border-line bg-card px-2.5 text-[12px] font-medium text-ink transition-colors hover:bg-col" onClick={onOpen}>Details</button>
+      <button aria-label="More actions" title="More actions" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-card text-ink-2 transition-colors hover:bg-col" onClick={() => setOpen((v) => !v)}>⋯</button>
+      {open ? (
+        <div className="absolute right-0 top-8 z-20 min-w-[170px] rounded-lg border border-line bg-card p-1 shadow-lg">
+          {row.order?.paymentUrl && row.actions.hasPaymentLink ? <a href={row.order.paymentUrl} target="_blank" rel="noreferrer" className="block rounded-md px-2.5 py-2 text-[12px] text-ink-2 hover:bg-col hover:no-underline" onClick={() => setOpen(false)}>Open pay link</a> : null}
+          {row.actions.canRegenerateLink ? <button disabled={busy} className="block w-full rounded-md px-2.5 py-2 text-left text-[12px] text-ink-2 hover:bg-col disabled:opacity-50" onClick={() => { setOpen(false); onRegenerate(); }}>New payment link</button> : null}
+          {row.actions.canMarkPaid ? <button disabled={busy} className="block w-full rounded-md px-2.5 py-2 text-left text-[12px] text-ink-2 hover:bg-col disabled:opacity-50" onClick={() => { setOpen(false); onMarkPaid(); }}>Mark paid</button> : null}
+          {row.kind === "enrollment" ? <Link href={`/courses/${row.courseId}?tab=learners`} className="block rounded-md px-2.5 py-2 text-[12px] text-ink-2 hover:bg-col hover:no-underline" onClick={() => setOpen(false)}>Open course</Link> : null}
+          <ContactLink contactId={row.contactId} className="block w-full rounded-md px-2.5 py-2 text-left text-[12px] text-ink-2 hover:bg-col">Open contact</ContactLink>
+          {row.actions.canDrop ? <button disabled={busy} className="block w-full rounded-md px-2.5 py-2 text-left text-[12px] text-danger hover:bg-danger-bg disabled:opacity-50" onClick={() => { setOpen(false); onDrop(); }}>Drop learner</button> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function EnrollmentsView({
+  focusEnrollmentId,
+  focusOrderId,
+  autoNew = false,
+  prefill,
+}: {
+  focusEnrollmentId?: string;
+  focusOrderId?: string;
+  autoNew?: boolean;
+  prefill?: EnrollmentPrefill;
+}) {
   const { toast } = useKFlow();
   const { data } = useKFlow();
   const { confirm, dialog } = useConfirm();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { rows, counts, loading, error, busyId, reload, create, regenerate, markPaid, drop } =
     useEnrollments();
   const [filter, setFilter] = useState<Pipeline>("all");
-  const [modalOpen, setModalOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [modalOpen, setModalOpen] = useState(Boolean(autoNew));
   const [selectedRowId, setSelectedRowId] = useState<string | null>(focusEnrollmentId ?? focusOrderId ?? null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedRowId(focusEnrollmentId ?? focusOrderId ?? null);
   }, [focusEnrollmentId, focusOrderId]);
   const selectedRow = rows.find(row => row.id === selectedRowId || row.order?.id === selectedRowId);
 
+  function replaceParams(mutate: (params: URLSearchParams) => void) {
+    const params = new URLSearchParams(searchParams.toString());
+    mutate(params);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+
+  function openDetails(row: EnrollmentRowInfo) {
+    setSelectedRowId(row.id);
+    replaceParams((params) => {
+      if (row.kind === "enrollment") {
+        // Keep an existing order link when it belongs to this row (refund →
+        // enrollment deep links carry both); otherwise drop stale order state.
+        if (searchParams.get("enrollment") !== row.id) params.delete("order");
+        params.set("enrollment", row.id);
+      } else {
+        params.delete("enrollment");
+        if (row.order?.id) params.set("order", row.order.id);
+      }
+    });
+  }
+
+  function closeDetails() {
+    setSelectedRowId(null);
+    replaceParams((params) => {
+      params.delete("enrollment");
+      params.delete("order");
+    });
+  }
+
   const liveCourses = useMemo(() => data.courses.filter((course) => course.status === "Live"), [data.courses]);
 
+  const needle = search.trim().toLowerCase();
   const filtered = rows.filter((row) => {
     const order = row.order;
+    if (needle) {
+      const hay = [row.name, row.phone, row.email ?? "", row.courseTitle, row.id, row.order?.id ?? "", row.batchName ?? ""].join(" ").toLowerCase();
+      if (!hay.includes(needle)) return false;
+    }
     if (filter === "all") return true;
     if (filter === "dropped") return row.status === "dropped";
     if (filter === "paid") return order?.status === "paid";
@@ -131,6 +218,7 @@ export function EnrollmentsView({ focusEnrollmentId, focusOrderId }: { focusEnro
             ))}
           </div>
           <div className="flex items-center gap-2">
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, course…" className="h-9 w-[260px] rounded-lg border border-line-2 bg-card px-3 text-[13px] text-ink outline-none placeholder:text-mute focus:border-brand" />
             <Button size="sm" variant="ghost" onClick={() => void reload()} aria-label="Refresh enrollments" title="Refresh">
               <Icon name="refresh" size={14} />
             </Button>
@@ -149,7 +237,7 @@ export function EnrollmentsView({ focusEnrollmentId, focusOrderId }: { focusEnro
 
         {selectedRow && <EnrollmentDetailModal row={selectedRow} busy={actionBusy(selectedRow)}
           linkedRefundOrderId={focusEnrollmentId && selectedRow.id === focusEnrollmentId ? focusOrderId : undefined}
-          onClose={() => setSelectedRowId(null)}
+          onClose={closeDetails}
           onRegenerate={() => void runAction(selectedRow, regenerate, "A fresh payment link was generated")}
           onMarkPaid={() => void runAction(selectedRow, markPaid, "Order marked paid")}
           onDrop={() => void handleDrop(selectedRow)} />}
@@ -157,6 +245,7 @@ export function EnrollmentsView({ focusEnrollmentId, focusOrderId }: { focusEnro
         {modalOpen ? (
           <EnrollmentModal
             courses={liveCourses}
+            initial={prefill}
             onClose={() => setModalOpen(false)}
             onCreate={async (input) => {
               const order = await create(input);
@@ -224,61 +313,14 @@ export function EnrollmentsView({ focusEnrollmentId, focusOrderId }: { focusEnro
                     )}
                   </td>
                   <td className="px-3 py-2.5">
-                    <div className="flex flex-wrap items-center justify-end gap-1.5 text-[12px] font-medium">
-                      {row.order?.paymentUrl && row.actions.hasPaymentLink ? (
-                        <a
-                          href={row.order.paymentUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-7 items-center rounded-md px-2 text-brand transition-colors hover:bg-brand-bg hover:no-underline"
-                        >
-                          Pay link
-                        </a>
-                      ) : null}
-                      {row.actions.canRegenerateLink ? (
-                        <button
-                          disabled={actionBusy(row)}
-                          className="inline-flex h-7 items-center rounded-md px-2 text-brand transition-colors hover:bg-brand-bg disabled:opacity-50"
-                          onClick={() =>
-                            void runAction(row, regenerate, "A fresh payment link was generated")
-                          }
-                        >
-                          New link
-                        </button>
-                      ) : null}
-                      {row.actions.canMarkPaid ? (
-                        <button
-                          disabled={actionBusy(row)}
-                          className="inline-flex h-7 items-center rounded-md px-2 text-ink-2 transition-colors hover:bg-col hover:text-ink disabled:opacity-50"
-                          onClick={() => void runAction(row, markPaid, "Order marked paid")}
-                        >
-                          Mark paid
-                        </button>
-                      ) : null}
-                      {row.actions.canDrop ? (
-                        <button
-                          disabled={actionBusy(row)}
-                          className="inline-flex h-7 items-center rounded-md px-2 text-danger transition-colors hover:bg-danger-bg disabled:opacity-50"
-                          onClick={() => void handleDrop(row)}
-                        >
-                          Drop
-                        </button>
-                      ) : null}
-                      {row.kind === "enrollment" ? (
-                        <Link
-                          href={`/courses/${row.courseId}?tab=learners`}
-                          className="inline-flex h-7 items-center rounded-md px-2 text-ink-2 transition-colors hover:bg-col hover:text-ink hover:no-underline"
-                        >
-                          Course
-                        </Link>
-                      ) : null}
-                      <button
-                        className="inline-flex h-7 items-center rounded-md border border-line bg-card px-2.5 text-ink transition-colors hover:bg-col"
-                        onClick={() => setSelectedRowId(row.id)}
-                      >
-                        Details
-                      </button>
-                    </div>
+                    <RowActions
+                      row={row}
+                      busy={actionBusy(row)}
+                      onRegenerate={() => void runAction(row, regenerate, "A fresh payment link was generated")}
+                      onMarkPaid={() => void runAction(row, markPaid, "Order marked paid")}
+                      onDrop={() => void handleDrop(row)}
+                      onOpen={() => openDetails(row)}
+                    />
                   </td>
                 </tr>
               ))}
@@ -295,68 +337,3 @@ export function EnrollmentsView({ focusEnrollmentId, focusOrderId }: { focusEnro
   );
 }
 
-function DemoPendingPanel() {
-  const { data } = useKFlow();
-  const pending = data.courses.flatMap((course) =>
-    course.demoJoiners
-      .filter((joiner) => joiner.status === "pending")
-      .map((joiner) => ({
-        id: joiner.id,
-        name: joiner.name,
-        phone: joiner.phone,
-        email: joiner.email,
-        courseTitle: course.title,
-        requestedAt: joiner.requestedAt.slice(0, 10),
-        preferredBatchName: joiner.preferredBatchId
-          ? (course.batches.find((b) => b.id === joiner.preferredBatchId)?.name ?? "—")
-          : null,
-        href: `/courses/${course.id}?tab=demo`,
-      })),
-  );
-
-  if (pending.length === 0) {
-    return (
-      <div className="mt-4 rounded-xl border border-line bg-card p-6 text-center text-[13px] text-mute">
-        No demo joiners waiting for approval.
-      </div>
-    );
-  }
-
-  return (
-    <table className="mt-4 w-full border-collapse overflow-hidden rounded-lg border border-line">
-      <thead>
-        <tr>
-          {["Prospect", "Course", "Requested", "Preferred batch", "Action"].map((h) => (
-            <th key={h} className="border-b border-line bg-col px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.05em] text-mute">
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {pending.map((item) => (
-          <tr key={item.id} className="border-t border-line hover:bg-col/40">
-            <td className="px-3 py-2.5">
-              <div className="text-[12.5px] font-semibold text-ink">{item.name}</div>
-              <div className="text-[11px] text-mute">
-                <ContactDetail value={item.phone} kind="phone" />
-                {item.email ? <> · <ContactDetail value={item.email} kind="email" /></> : ""}
-              </div>
-            </td>
-            <td className="px-3 py-2.5 text-[12.5px] text-ink-2">{item.courseTitle}</td>
-            <td className="px-3 py-2.5 text-[12.5px] text-ink-2">{formatDateShort(item.requestedAt)}</td>
-            <td className="px-3 py-2.5 text-[12.5px] text-ink-2">{item.preferredBatchName ?? "—"}</td>
-            <td className="px-3 py-2.5 text-right">
-              <Link
-                href={item.href}
-                className="inline-flex h-7 items-center rounded-md border border-line bg-card px-2.5 text-[12px] font-medium text-ink transition-colors hover:bg-col hover:no-underline"
-              >
-                Review
-              </Link>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}

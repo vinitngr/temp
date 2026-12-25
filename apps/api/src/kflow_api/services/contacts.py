@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from kflow_core import merge_interest_level, normalize_phone
+from kflow_core import UNPAID_ORDER_STATUSES, merge_interest_level, normalize_phone
 from kflow_db import (
     Contact,
     ContactTag,
@@ -138,6 +138,16 @@ def contact_for_phone(
     return contact
 
 
+def _payment_status(order: Order | None) -> str:
+    if order is None:
+        return "none"
+    if order.status == "paid":
+        return "paid"
+    if order.status in UNPAID_ORDER_STATUSES:
+        return "unpaid"
+    return "none"
+
+
 def contact_out(db: Session, contact: Contact) -> ContactOut:
     enrollments = list(
         db.scalars(
@@ -146,6 +156,14 @@ def contact_out(db: Session, contact: Contact) -> ContactOut:
             .order_by(Enrollment.enrolled_at.desc(), Enrollment.id)
         )
     )
+    # Latest order per course mirrors the course learner list's payment status.
+    latest_orders: dict[str, Order] = {}
+    for order in db.scalars(
+        select(Order)
+        .where(Order.contact_id == contact.id)
+        .order_by(Order.created_at.desc(), Order.id)
+    ):
+        latest_orders.setdefault(order.course_id, order)
     refs: list[ContactEnrollmentOut] = []
     for enrollment in enrollments:
         course = db.get(Course, enrollment.course_id)
@@ -158,6 +176,7 @@ def contact_out(db: Session, contact: Contact) -> ContactOut:
                 batchId=enrollment.batch_id,
                 batchName=batch.name if batch else None,
                 status=enrollment.status,
+                paymentStatus=_payment_status(latest_orders.get(enrollment.course_id)),
                 progress=enrollment.progress,
                 enrolledAt=enrollment.enrolled_at,
             )
@@ -212,6 +231,15 @@ def create_contact(db: Session, payload: ContactCreateRequest) -> Contact:
         source=payload.source,
     )
     db.add(contact)
+    db.commit()
+    db.refresh(contact)
+    return contact
+
+
+def update_contact(db: Session, contact_id: str, *, name: str, email: str | None) -> Contact:
+    contact = contact_or_404(db, contact_id)
+    contact.name = name.strip()
+    contact.email = str(email) if email else None
     db.commit()
     db.refresh(contact)
     return contact

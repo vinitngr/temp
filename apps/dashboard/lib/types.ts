@@ -151,6 +151,7 @@ export type CourseBatchInput = Omit<CourseBatch, "id" | "status" | "progress">;
 
 export interface CourseLearner {
   id: string;
+  contactId: string;
   name: string;
   email: string;
   phone: string;
@@ -572,6 +573,7 @@ export interface EnrollmentRowActionFlags {
 export interface EnrollmentRowInfo {
   id: string;
   kind: "enrollment" | "order";
+  contactId: string;
   name: string;
   phone: string;
   email: string | null;
@@ -636,6 +638,7 @@ export interface ContactEnrollmentRef {
   batchId: string | null;
   batchName: string | null;
   status: string;
+  paymentStatus: "paid" | "unpaid" | "none";
   progress: number;
   enrolledAt: string;
 }

@@ -11,21 +11,34 @@ import { cn } from "@/lib/cn";
 const inputCls = modalInputCls;
 const labelCls = modalLabelCls;
 
+export interface EnrollmentPrefill {
+  name?: string;
+  phone?: string;
+  email?: string;
+  courseId?: string;
+}
+
 /** New enrollment + payment link, rendered as its own overlay modal. */
 export function EnrollmentModal({
   courses,
+  initial,
   onCreate,
   onClose,
 }: {
   courses: Course[];
+  initial?: EnrollmentPrefill;
   /** The view's create() so the shared feed state reloads after success. */
   onCreate: (input: EnrollmentCreateInput) => Promise<EnrollmentOrderInfo>;
   onClose: () => void;
 }) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [courseId, setCourseId] = useState(courses[0]?.id ?? "");
+  const initialCourseId =
+    initial?.courseId && courses.some((course) => course.id === initial.courseId)
+      ? initial.courseId
+      : (courses[0]?.id ?? "");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [phone, setPhone] = useState(initial?.phone ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [courseId, setCourseId] = useState(initialCourseId);
   const [batchId, setBatchId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

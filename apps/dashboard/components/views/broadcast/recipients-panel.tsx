@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { ContactDetail } from "@/components/ui/contact-detail";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
-import { Button, Panel, PanelTitle, Pill, SearchInput } from "@/components/ui/primitives";
+import { ContactLink } from "@/components/ui/contact-link";
+import { Button, Panel, PanelTitle, Pill, SearchInput, buttonClass } from "@/components/ui/primitives";
 import { matchesRecipientSearch, type AudienceRecipient, type MergeMode } from "./broadcast-data";
 
 const th = "bg-col px-3 py-2.5 text-left text-[11px] font-semibold tracking-[0.06em] text-mute uppercase";
@@ -144,9 +146,18 @@ export function RecipientsPanel({
                       ) : null}
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => onRemove(recipient)}>
-                        {busy ? "Removing…" : "Remove"}
-                      </Button>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <ContactLink
+                          contactId={contact.id}
+                          className={buttonClass("default", "sm")}
+                          title="Open contact profile, refunds and requests"
+                        >
+                          Contact
+                        </ContactLink>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onRemove(recipient)}>
+                          {busy ? "Removing…" : "Remove"}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );

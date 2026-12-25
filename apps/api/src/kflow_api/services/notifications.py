@@ -9,6 +9,7 @@ from kflow_db import Escalation, MemberNotification, utcnow
 from kflow_api.plugins.errors import ApiError
 from kflow_api.schemas.escalations import NotificationOut
 from kflow_api.services.auth import AuthenticatedUser
+from kflow_api.services.contacts import find_contact_by_phone
 from kflow_api.services.team import can_manage
 
 
@@ -20,11 +21,13 @@ def _escalations_for(db: Session, rows: list[MemberNotification]) -> dict[str, E
 
 
 def _out(
+    db: Session,
     row: MemberNotification,
     escalation: Escalation | None,
     viewer: AuthenticatedUser,
 ) -> NotificationOut:
     status = escalation.status if escalation else None
+    contact = find_contact_by_phone(db, escalation.phone) if escalation else None
     can_resolve = bool(
         escalation
         and status != "resolved"
@@ -37,6 +40,7 @@ def _out(
         body=row.body,
         targetUrl=row.target_url,
         subjectId=row.subject_id,
+        contactId=contact.id if contact else None,
         createdAt=row.created_at,
         readAt=row.read_at,
         escalationStatus=status,
@@ -48,7 +52,9 @@ def _out_rows(
     db: Session, rows: list[MemberNotification], viewer: AuthenticatedUser
 ) -> list[NotificationOut]:
     escalations = _escalations_for(db, rows)
-    return [_out(row, escalations.get(row.subject_id or ""), viewer) for row in rows]
+    return [
+        _out(db, row, escalations.get(row.subject_id or ""), viewer) for row in rows
+    ]
 
 
 def list_notifications(
@@ -77,7 +83,7 @@ def mark_read(db: Session, notification_id: int, viewer: AuthenticatedUser) -> N
         row.read_at = utcnow()
         db.commit()
     escalations = _escalations_for(db, [row])
-    return _out(row, escalations.get(row.subject_id or ""), viewer)
+    return _out(db, row, escalations.get(row.subject_id or ""), viewer)
 
 
 def mark_escalation_read(db: Session, escalation_id: str, user_id: str) -> None:

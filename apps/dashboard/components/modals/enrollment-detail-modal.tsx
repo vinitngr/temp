@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ContactDetail } from "@/components/ui/contact-detail";
+import { ContactLink } from "@/components/ui/contact-link";
 import { Button, buttonClass, Pill } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/modal";
 import { inr, parseTs } from "@/lib/utils";
@@ -28,6 +29,7 @@ export function EnrollmentDetailModal({
       sub={`${row.courseTitle} · ${row.id}`} onClose={onClose} width={620}
       footer={<>
         <Link href={`/courses/${encodeURIComponent(row.courseId)}?tab=learners`} className={buttonClass("default")}>View course</Link>
+        <ContactLink contactId={row.contactId} className={buttonClass("default")}>Contact profile</ContactLink>
         {order?.paymentUrl && row.actions.hasPaymentLink && <a href={order.paymentUrl} target="_blank" rel="noreferrer" className={buttonClass("default")}>Pay link</a>}
         {row.actions.canRegenerateLink && <Button disabled={busy} onClick={onRegenerate}>New link</Button>}
         {row.actions.canMarkPaid && <Button disabled={busy} onClick={onMarkPaid}>Mark paid</Button>}

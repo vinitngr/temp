@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { ContactDetail } from "@/components/ui/contact-detail";
 import { useState } from "react";
 import { useKFlow } from "@/hooks/use-kflow";
 import type { CourseDetailModel } from "@/hooks/use-course-detail";
 import { AdminPanel, EmptyState, panelSelectSmClass } from "@/components/course/course-ui";
-import { Button, Chip, Pill, SearchInput, Track } from "@/components/ui/primitives";
+import { Button, Chip, Pill, SearchInput, Track, buttonClass } from "@/components/ui/primitives";
+import { newEnrollmentHref } from "@/lib/contact-links";
+import { ContactLink } from "@/components/ui/contact-link";
 import { formatShortDateWithWeekday } from "@/lib/course-analytics";
 import { formatDateShort } from "@/lib/course-schedule";
 
@@ -65,11 +68,22 @@ export function LearnersTab({ detail }: { detail: CourseDetailModel }) {
         title="Learners & daily attendance"
         sub="Click any session cell to mark Present, Absent, or Excused."
         aside={
-          stalledCount > 0 ? (
-            <Button size="sm" onClick={() => courseActions.nudge(course.id)}>
-              Nudge {stalledCount} stalled
-            </Button>
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {stalledCount > 0 ? (
+              <Button size="sm" onClick={() => courseActions.nudge(course.id)}>
+                Nudge {stalledCount} stalled
+              </Button>
+            ) : null}
+            <Link href="/enrollments" className={buttonClass("default", "sm")}>
+              All enrollments
+            </Link>
+            <Link
+              href={newEnrollmentHref({ courseId: course.id })}
+              className={buttonClass("default", "sm")}
+            >
+              New enrollment
+            </Link>
+          </div>
         }
       >
         <div className="mb-4 flex flex-wrap items-center gap-2.5">
@@ -104,7 +118,7 @@ export function LearnersTab({ detail }: { detail: CourseDetailModel }) {
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr>
-                  {["Learner", "Batch", `Today (${formatDateShort(today)})`, "Progress", "Attendance", "Recent sessions", "Last active", "Status"].map((h) => (
+                  {["Learner", "Batch", `Today (${formatDateShort(today)})`, "Progress", "Attendance", "Recent sessions", "Last active", "Status", "Links"].map((h) => (
                     <th key={h} className="bg-col px-3 py-2 text-[11px] font-semibold tracking-[0.05em] text-mute uppercase">
                       {h}
                     </th>
@@ -206,6 +220,26 @@ export function LearnersTab({ detail }: { detail: CourseDetailModel }) {
                       </td>
                       <td className="px-3 py-2.5 align-top">
                         <Pill tone={STATUS_TONE[learner.status]}>{learner.status}</Pill>
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Link
+                            href={`/enrollments?enrollment=${encodeURIComponent(learner.id)}`}
+                            className={buttonClass("default", "sm")}
+                            title="Open this enrollment"
+                          >
+                            Enrollment
+                          </Link>
+                          {learner.contactId ? (
+                            <ContactLink
+                              contactId={learner.contactId}
+                              className={buttonClass("default", "sm")}
+                              title="Open contact profile, refunds and requests"
+                            >
+                              Contact
+                            </ContactLink>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   );

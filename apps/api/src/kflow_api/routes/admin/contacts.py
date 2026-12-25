@@ -16,6 +16,7 @@ from kflow_api.schemas.contacts import (
     ContactCreateRequest,
     ContactDetailResponse,
     ContactListResponse,
+    ContactUpdateRequest,
 )
 from kflow_api.services import contacts as contact_service
 from kflow_api.services.auth import AuthenticatedUser
@@ -60,4 +61,18 @@ def get_contact(
 ) -> ContactDetailResponse:
     """One contact with its course and batch references."""
     contact = contact_service.contact_or_404(db, contact_id)
+    return ContactDetailResponse(contact=contact_service.contact_out(db, contact))
+
+
+@router.patch("/contacts/{contact_id}", response_model=ContactDetailResponse)
+def update_contact(
+    contact_id: str,
+    payload: ContactUpdateRequest,
+    actor: AuthenticatedUser = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> ContactDetailResponse:
+    """Update a contact's name or email. Phone stays the identity key."""
+    contact = contact_service.update_contact(
+        db, contact_id, name=payload.name, email=str(payload.email) if payload.email else None
+    )
     return ContactDetailResponse(contact=contact_service.contact_out(db, contact))

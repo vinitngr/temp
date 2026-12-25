@@ -15,6 +15,7 @@ import { Button, Lozenge, Pill, type Tone } from "@/components/ui/primitives";
 import { inr } from "@/lib/utils";
 import { ModalBody, ModalFooter, ModalHead } from "./modal-parts";
 import type { DemandEntry } from "@/lib/types";
+import { ContactLink } from "@/components/ui/contact-link";
 
 function when(iso: string): string {
   return new Date(iso).toLocaleString("en-US", {
@@ -64,7 +65,12 @@ function EntryRow({ entry }: { entry: DemandEntry }) {
           {entry.askCount > 1 ? <Lozenge tone="brand">{entry.askCount}× asked</Lozenge> : null}
           <Lozenge tone={INTEREST_TONE[entry.interestLevel] ?? "neutral"}>{entry.interestLevel} interest</Lozenge>
         </span>
-        <span className="shrink-0 text-[11px] text-mute">{when(entry.createdAt)}</span>
+        <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-mute">
+          {verified && entry.contactId ? (
+            <ContactLink contactId={entry.contactId} className="inline-flex h-6 items-center rounded-md border border-line bg-card px-2 text-[11px] font-medium text-ink-2 transition-colors hover:bg-col" title="Open contact profile">Contact</ContactLink>
+          ) : null}
+          {when(entry.createdAt)}
+        </span>
       </div>
       {verified && entry.email ? <div className="mt-0.5 text-[11px] text-mute"><ContactDetail value={entry.email} kind="email" /></div> : null}
       <div className="mt-0.5 text-xs text-mute">{entryDetail(entry) || "No extra details provided"}</div>
@@ -94,6 +100,11 @@ export function DemandModal({ id }: { id: string }) {
     return () => { active = false; };
   }, [d?.course, d?.status, d?.entries]);
   if (!d) return null;
+
+  function openContact(contactId: string) {
+    closeModal();
+    router.push(`/admin/tags?contact=${encodeURIComponent(contactId)}`);
+  }
 
   async function handleSend() {
     if (!d?.course || !selected.length || !earlyBirdUntil || sending) return;

@@ -198,11 +198,17 @@ export function KFlowProvider({ children }: { children: ReactNode }) {
       params.set("id", id);
       router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     }
+    if (k === "demand") {
+      const params = new URLSearchParams(window.location.search);
+      params.set("demand", id);
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    }
   };
   const closeModal = () => {
-    if (modal?.k === "refund") {
+    if (modal?.k === "refund" || modal?.k === "demand") {
       const params = new URLSearchParams(window.location.search);
       params.delete("id");
+      params.delete("demand");
       const qs = params.toString();
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     }
@@ -500,10 +506,37 @@ export function KFlowProvider({ children }: { children: ReactNode }) {
 function RefundDeepLink({ onRefundId }: { onRefundId: (id: string | null) => void }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { openModal, modal } = useKFlow();
+  const openedDemandRef = useRef<string | null>(null);
+  const openedRefundRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (pathname === "/refunds") onRefundId(searchParams.get("id"));
-  }, [pathname, searchParams, onRefundId]);
+    if (pathname === "/refunds") {
+      const refundId = searchParams.get("id");
+      if (!refundId) {
+        openedRefundRef.current = null;
+        onRefundId(null);
+      } else if (openedRefundRef.current !== refundId) {
+        openedRefundRef.current = refundId;
+        onRefundId(refundId);
+      }
+    } else {
+      openedRefundRef.current = null;
+    }
+    if (pathname !== "/demand") return;
+    const demandId = searchParams.get("demand");
+    if (!demandId) {
+      openedDemandRef.current = null;
+      return;
+    }
+    if (openedDemandRef.current === demandId) return;
+    if (modal?.k === "demand" && modal.id === demandId) {
+      openedDemandRef.current = demandId;
+      return;
+    }
+    openedDemandRef.current = demandId;
+    openModal("demand", demandId);
+  }, [pathname, searchParams, onRefundId, openModal, modal]);
 
   return null;
 }

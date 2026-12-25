@@ -61,6 +61,7 @@ class CourseLearnerOut(BaseModel):
     # The id is the enrollment id: a contact enrolled in two courses has two
     # learners, one per course.
     id: str
+    contactId: str
     name: str
     email: str | None = None
     phone: str

@@ -9,6 +9,7 @@ import { type RefundCommand } from "@/lib/refunds-api";
 import { Button, buttonClass } from "@/components/ui/primitives";
 import { Icon } from "@/components/ui/icons";
 import { RefundPolicyAlerts } from "@/components/ui/refund-policy-alerts";
+import { ContactLink } from "@/components/ui/contact-link";
 import { inr } from "@/lib/utils";
 import { refundAge, refundDateTime } from "@/lib/refund-time";
 import { ModalBody, ModalFooter, ModalHead } from "./modal-parts";
@@ -126,8 +127,9 @@ export function RefundModal({ id }: { id: string }) {
       {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
     </ModalBody>
     <ModalFooter>
-      <div className="mr-auto">
+      <div className="mr-auto flex flex-wrap items-center">
         {row.orderId && <Link href={`/enrollments?order=${encodeURIComponent(row.orderId)}${row.enrollmentId ? `&enrollment=${encodeURIComponent(row.enrollmentId)}` : ""}`} onClick={closeModal} className={buttonClass("default", "sm", "mr-2")}>View enrollment</Link>}
+        {row.contactId && <ContactLink contactId={row.contactId} className={buttonClass("default", "sm", "mr-2")}>Contact profile</ContactLink>}
         {kippsInboxUrl ? (
           <a
             href={kippsInboxUrl}

@@ -1,15 +1,16 @@
 "use client";
 
-import { ContactDetail } from "@/components/ui/contact-detail";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { useKFlow } from "@/hooks/use-kflow";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useTags } from "@/hooks/use-tags";
 import { canManageTeam } from "@/lib/roles";
 import type { Contact, Tag } from "@/lib/types";
-import { AdminPanel, EmptyState, panelInputClass, panelSelectClass } from "@/components/course/course-ui";
-import { Select } from "@/components/ui/select";
+import { AdminPanel, EmptyState, panelInputClass } from "@/components/course/course-ui";
+import { ContactModal } from "@/components/modals/contact-modal";
+import { ContactsTable } from "@/components/views/tags/contacts-table";
 import { Button, Chip, Lozenge, SearchInput } from "@/components/ui/primitives";
 
 const TAG_TYPE_LABELS: Record<string, string> = {
@@ -24,16 +25,12 @@ const TAG_TYPE_LABELS: Record<string, string> = {
   system: "System",
 };
 
-const fmtDate = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
-    : "—";
-
 function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function TagsView() {
+export function TagsView({ focusContactId }: { focusContactId?: string }) {
+  const router = useRouter();
   const { user } = useAuth();
   const { toast } = useKFlow();
   const { confirm, dialog } = useConfirm();
@@ -53,11 +50,34 @@ export function TagsView() {
   } = useTags();
 
   const canEdit = canManageTeam(user?.role ?? "");
-  const [tab, setTab] = useState<"tags" | "contacts">("tags");
+  const [tab, setTab] = useState<"tags" | "contacts">("contacts");
+  const sortedContacts = [...contacts].sort((a, b) => {
+    const score = (c: typeof a) => c.tags.length * 10 + c.enrollments.length * 3 + (c.kippsContactId ? 1 : 0);
+    return score(b) - score(a) || +new Date(b.createdAt) - +new Date(a.createdAt);
+  });
   const [newTagName, setNewTagName] = useState("");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [selectedContactId, setSelectedContactId] = useState<string | null>(focusContactId ?? null);
   const assignableTags = tags.filter((tag) => tag.type === "manual");
+
+  useEffect(() => {
+    if (!focusContactId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTab("contacts");
+    setSelectedContactId(focusContactId);
+  }, [focusContactId]);
+
+  function openContact(contactId: string) {
+    setTab("contacts");
+    setSelectedContactId(contactId);
+    router.replace(`/admin/tags?contact=${encodeURIComponent(contactId)}`, { scroll: false });
+  }
+
+  function closeContact() {
+    setSelectedContactId(null);
+    router.replace("/admin/tags", { scroll: false });
+  }
 
   async function handleCreateTag(event: React.FormEvent) {
     event.preventDefault();
@@ -208,11 +228,11 @@ export function TagsView() {
         ) : (
           <div>
             <div className="mb-3.5 flex flex-wrap gap-1.5">
-              <Chip active={tab === "tags"} onClick={() => setTab("tags")}>
-                Tags
-              </Chip>
               <Chip active={tab === "contacts"} onClick={() => setTab("contacts")}>
                 Contacts · {total}
+              </Chip>
+              <Chip active={tab === "tags"} onClick={() => setTab("tags")}>
+                Tags
               </Chip>
             </div>
             <div className="grid gap-[18px]">
@@ -323,102 +343,14 @@ export function TagsView() {
                   {search.trim() ? "No contacts match that search." : "No contacts yet."}
                 </EmptyState>
               ) : (
-                <div className="max-h-[calc(100vh-320px)] overflow-auto rounded-lg border border-line">
-                  <table className="w-full table-fixed border-collapse">
-                    <thead className="sticky top-0 z-10">
-                      <tr>
-                        {["Contact", "Tags", "Kipps"].map((heading) => (
-                          <th
-                            key={heading}
-                            className={`bg-col px-3 py-2 text-left text-[11px] font-semibold tracking-[0.06em] text-mute uppercase ${
-                              heading === "Contact" ? "w-[30%]" : heading === "Tags" ? "w-[52%]" : "w-[18%]"
-                            }`}
-                          >
-                            {heading}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {contacts.map((contact) => {
-                        const assignedIds = new Set(contact.tags.map((tag) => tag.id));
-                        const available = assignableTags.filter((tag) => !assignedIds.has(tag.id));
-                        return (
-                          <tr key={contact.id} className="border-t border-line align-top">
-                            <td className="px-3 py-2.5 text-[13px]">
-                              <b className="block truncate font-semibold">{contact.name}</b>
-                              <span className="text-xs text-mute"><ContactDetail value={contact.phone} kind="phone" /></span>
-                              {contact.email ? (
-                                <span className="block truncate text-xs text-mute"><ContactDetail value={contact.email} kind="email" /></span>
-                              ) : null}
-                              <span className="text-[11px] text-mute capitalize">Source: {contact.source}</span>
-                            </td>
-                            <td className="px-3 py-2.5">
-                              <div className="flex max-h-24 flex-wrap items-center gap-1 overflow-y-auto pr-1">
-                                {contact.tags.length === 0 ? (
-                                  <span className="text-xs text-mute">No tags</span>
-                                ) : null}
-                                {contact.tags.map((tag) => (
-                                  <span
-                                    key={tag.id}
-                                    title={tag.name}
-                                    className="inline-flex max-w-[160px] items-center gap-1 rounded-full border border-line-2 bg-card px-1.5 py-0.5 text-[10.5px] font-medium text-ink-2"
-                                  >
-                                    <span className="truncate">{tag.name}</span>
-                                    {canEdit && tag.type === "manual" ? (
-                                      <button
-                                        type="button"
-                                        aria-label={`Remove ${tag.name} from ${contact.name}`}
-                                        className="flex-none text-mute hover:text-danger"
-                                        disabled={busy !== null}
-                                        onClick={() => void handleRemove(contact, tag)}
-                                      >
-                                        ×
-                                      </button>
-                                    ) : null}
-                                  </span>
-                                ))}
-                              </div>
-                              {canEdit && available.length > 0 ? (
-                                <Select
-                                  aria-label={`Add a tag to ${contact.name}`}
-                                  className={`${panelSelectClass} mt-2 h-8 w-full text-[12px]`}
-                                  value=""
-                                  disabled={busy !== null}
-                                  placeholder="+ Add tag…"
-                                  onChange={(value) => {
-                                    if (value) void handleAssign(contact, value);
-                                  }}
-                                  options={available.map((tag) => ({ value: tag.id, label: tag.name }))}
-                                />
-                              ) : null}
-                            </td>
-                          <td className="px-3 py-2.5">
-                            <Lozenge tone={contact.kippsContactId ? "success" : "neutral"}>
-                              {contact.kippsContactId ? "Synced" : "Not synced"}
-                            </Lozenge>
-                            {contact.kippsSyncedAt ? (
-                              <div className="mt-1 text-[11px] text-mute" title={contact.kippsSyncedAt}>
-                                {fmtDate(contact.kippsSyncedAt)}
-                              </div>
-                            ) : null}
-                            {canEdit ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={busy !== null}
-                                onClick={() => void handleSyncContact(contact)}
-                              >
-                                {busy === `sync-contact-${contact.id}` ? "Syncing…" : "Sync"}
-                              </Button>
-                            ) : null}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-                </div>
+                <ContactsTable
+                  contacts={sortedContacts}
+                  canEdit={canEdit}
+                  busy={busy}
+                  onOpenContact={openContact}
+                  onRemove={(contact, tag) => void handleRemove(contact, tag)}
+                  onSync={(contact) => void handleSyncContact(contact)}
+                />
               )}
             </AdminPanel>
             ) : null}
@@ -426,6 +358,17 @@ export function TagsView() {
           </div>
         )}
       </div>
+      {selectedContactId ? (
+        <ContactModal
+          contactId={selectedContactId}
+          onClose={closeContact}
+          assignableTags={assignableTags}
+          canEdit={canEdit}
+          busy={busy}
+          onAssignTag={async (contact, tagId) => { await handleAssign(contact, tagId); }}
+          onRemoveTag={async (contact, tag) => { await handleRemove(contact, tag); }}
+        />
+      ) : null}
       {dialog}
     </>
   );

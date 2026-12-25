@@ -43,6 +43,7 @@ class EnrollmentRowActions(BaseModel):
 class EnrollmentRowOut(BaseModel):
     id: str
     kind: Literal["enrollment", "order"]
+    contactId: str
     name: str
     phone: str
     email: str | None = None

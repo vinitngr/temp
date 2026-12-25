@@ -124,6 +124,52 @@ def test_repair_contacts_merges_by_phone_and_keeps_relations() -> None:
     engine.dispose()
 
 
+def test_contact_out_reports_enrollment_payment_status() -> None:
+    engine, Session = _session()
+    with Session() as db:
+        contact = Contact(name="Asha Rao", phone="+919999999999", source="order")
+        paid_course = Course(
+            id="CRS-1", title="Paid", category="Tech", mode="Online", status="Live"
+        )
+        unpaid_course = Course(
+            id="CRS-2", title="Unpaid", category="Tech", mode="Online", status="Live"
+        )
+        none_course = Course(
+            id="CRS-3", title="None", category="Tech", mode="Online", status="Live"
+        )
+        db.add_all([contact, paid_course, unpaid_course, none_course])
+        db.flush()
+        db.add_all(
+            [
+                Enrollment(contact_id=contact.id, course_id="CRS-1", status="active"),
+                Enrollment(contact_id=contact.id, course_id="CRS-2", status="active"),
+                Enrollment(contact_id=contact.id, course_id="CRS-3", status="active"),
+                Order(
+                    id="ORD-PAID",
+                    contact_id=contact.id,
+                    course_id="CRS-1",
+                    amount=100,
+                    status="paid",
+                ),
+                Order(
+                    id="ORD-UNPAID",
+                    contact_id=contact.id,
+                    course_id="CRS-2",
+                    amount=100,
+                    status="pending",
+                ),
+            ]
+        )
+        db.commit()
+
+        result = contacts.contact_out(db, contact)
+        by_course = {item.courseId: item for item in result.enrollments}
+        assert by_course["CRS-1"].paymentStatus == "paid"
+        assert by_course["CRS-2"].paymentStatus == "unpaid"
+        assert by_course["CRS-3"].paymentStatus == "none"
+    engine.dispose()
+
+
 def test_admin_contact_create_rejects_same_phone_in_other_format(
     admin_client: TestClient,
 ) -> None:

@@ -26,6 +26,7 @@ class ContactEnrollmentOut(BaseModel):
     batchId: str | None = None
     batchName: str | None = None
     status: str
+    paymentStatus: Literal["paid", "unpaid", "none"] = "none"
     progress: int
     enrolledAt: datetime
 
@@ -59,3 +60,8 @@ class ContactCreateRequest(BaseModel):
     phone: str = Field(min_length=5, max_length=40)
     email: EmailStr | None = None
     source: ContactSource = "manual"
+
+
+class ContactUpdateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr | None = None

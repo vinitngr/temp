@@ -47,6 +47,7 @@ class NotificationOut(BaseModel):
     body: str
     targetUrl: str | None
     subjectId: str | None
+    contactId: str | None = None
     createdAt: datetime
     readAt: datetime | None
     # Present on escalation notifications so the inbox can show live state

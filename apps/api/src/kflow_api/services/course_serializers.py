@@ -230,6 +230,7 @@ def learner_out(
         status = "stalled"
     return CourseLearnerOut(
         id=enrollment.id,
+        contactId=enrollment.contact_id,
         name=contact.name,
         email=contact.email,
         phone=contact.phone,

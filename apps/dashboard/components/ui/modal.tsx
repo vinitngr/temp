@@ -56,7 +56,7 @@ export function Modal({
         </div>
         {children}
         {footer ? (
-          <div className="sticky bottom-0 flex flex-none items-center justify-end gap-2 border-t border-line bg-card px-[22px] py-3.5">
+          <div className="sticky bottom-0 flex flex-none flex-wrap items-center justify-end gap-2 border-t border-line bg-card px-[22px] py-3.5">
             {footer}
           </div>
         ) : null}

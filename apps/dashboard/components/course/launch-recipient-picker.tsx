@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ContactDetail } from "@/components/ui/contact-detail";
 import { Chip, Lozenge, SearchInput, Toggle } from "@/components/ui/primitives";
+import { useContactModalOptional } from "@/hooks/use-contact-modal";
 import type { DemandEntry } from "@/lib/types";
 import { inr } from "@/lib/utils";
 
@@ -11,6 +12,7 @@ interface Props {
   selected: string[];
   onChange: (ids: string[]) => void;
   statuses?: Record<string, string>;
+
 }
 
 const INTEREST = ["high", "warm", "casual"] as const;
@@ -21,6 +23,7 @@ export function LaunchRecipientPicker({ entries, selected, onChange, statuses = 
   const [tags, setTags] = useState<string[]>([]);
   const [recent, setRecent] = useState(false);
   const [search, setSearch] = useState("");
+  const contactModal = useContactModalOptional();
   const eligible = entries.filter((entry) => entry.contactId && entry.phone && !statuses[entry.id]);
   const availableTags = [...new Set(eligible.flatMap((entry) => entry.tags ?? []))].sort();
   const shown = eligible.filter((entry) => {
@@ -100,6 +103,21 @@ export function LaunchRecipientPicker({ entries, selected, onChange, statuses = 
                 {entry.askedTopic || "Course request"}{entry.format ? ` · ${entry.format}` : ""}{entry.budgetMax != null ? ` · up to ${inr(entry.budgetMax)}` : ""}
               </span>
               {entry.tags?.length ? <span className="mt-1.5 flex flex-wrap gap-1">{entry.tags.map((tag) => <Lozenge key={tag}>{tag}</Lozenge>)}</span> : null}
+              {entry.contactId ? (
+                <span className="mt-2 block">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      contactModal?.openContact(entry.contactId as string);
+                    }}
+                    className="inline-flex h-6 items-center rounded-md border border-line bg-card px-2 text-[11px] font-medium text-ink-2 transition-colors hover:bg-col"
+                  >
+                    View contact
+                  </button>
+                </span>
+              ) : null}
             </span>
           </label>
         ))}

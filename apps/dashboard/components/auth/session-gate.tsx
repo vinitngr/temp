@@ -27,7 +27,9 @@ export function SessionGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (ready && !user) {
-      const next = pathname && pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : "";
+      const fullPath =
+        typeof window !== "undefined" ? `${pathname}${window.location.search}` : pathname;
+      const next = fullPath && fullPath !== "/" ? `?next=${encodeURIComponent(fullPath)}` : "";
       router.replace(`/login${next}`);
     }
   }, [ready, user, pathname, router]);

@@ -12,6 +12,7 @@ export interface MemberNotification {
   body: string;
   targetUrl: string | null;
   subjectId: string | null;
+  contactId: string | null;
   createdAt: string;
   readAt: string | null;
   /** Escalation lifecycle for the linked chat (null on non-escalation notifications). */

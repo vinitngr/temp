@@ -115,6 +115,22 @@ export async function listAllContacts(): Promise<{ contacts: Contact[]; total: n
   return { contacts, total };
 }
 
+export async function getContact(contactId: string): Promise<Contact> {
+  const body = await request<{ contact: ApiContact }>(`/contacts/${encodeURIComponent(contactId)}`);
+  return toContact(body.contact);
+}
+
+export async function updateContact(
+  contactId: string,
+  input: { name: string; email: string | null },
+): Promise<Contact> {
+  const body = await request<{ contact: ApiContact }>(`/contacts/${encodeURIComponent(contactId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  return toContact(body.contact);
+}
+
 export async function assignContactTag(contactId: string, tagId: string): Promise<Contact> {
   const body = await request<{ contact: ApiContact }>(`/contacts/${contactId}/tags`, {
     method: "POST",

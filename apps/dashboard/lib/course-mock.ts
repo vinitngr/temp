@@ -174,6 +174,7 @@ function buildLearners(
         source === "manual" ? "none" : i % 4 === 0 ? "unpaid" : "paid";
       return {
       id: `${seed.id}-L${i + 1}`,
+      contactId: `${seed.id}-C${i + 1}`,
       name,
       email: `${first.toLowerCase()}.${last.replace(".", "").toLowerCase()}${i + 1}@example.com`,
       phone: `+91 9${Math.floor(r() * 9)}•• ••${String(1000 + Math.floor(r() * 8999)).slice(0, 4)}`,

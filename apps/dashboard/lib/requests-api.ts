@@ -2,6 +2,7 @@ import { apiErrorMessage } from "@/lib/api-error";
 
 export interface TeamRequest {
   id: string;
+  contactId: string | null;
   learnerName: string | null;
   phone: string;
   email: string | null;

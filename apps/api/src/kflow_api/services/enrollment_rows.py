@@ -82,6 +82,7 @@ def _row_out(
     return EnrollmentRowOut(
         id=row_id,
         kind=kind,  # type: ignore[arg-type]
+        contactId=contact.id,
         name=contact.name,
         phone=contact.phone,
         email=contact.email,

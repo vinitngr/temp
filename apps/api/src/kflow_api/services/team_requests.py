@@ -31,9 +31,11 @@ def _request_hash(payload: ToolTeamRequest, phone: str, request_text: str) -> st
     ).hexdigest()
 
 
-def team_request_out(row: TeamRequest) -> TeamRequestOut:
+def team_request_out(db: Session, row: TeamRequest) -> TeamRequestOut:
+    contact = find_contact_by_phone(db, row.phone)
     return TeamRequestOut(
         id=row.id,
+        contactId=contact.id if contact else None,
         learnerName=row.learner_name,
         phone=row.phone,
         email=row.email,
@@ -59,7 +61,7 @@ def list_team_requests(db: Session) -> list[TeamRequestOut]:
     rows = db.scalars(
         select(TeamRequest).order_by(TeamRequest.created_at.desc(), TeamRequest.id.desc())
     )
-    return [team_request_out(row) for row in rows]
+    return [team_request_out(db, row) for row in rows]
 
 
 def record_team_request(
@@ -144,7 +146,7 @@ def resolve_team_request(
         row.updated_at = row.resolved_at
         db.commit()
         db.refresh(row)
-    return team_request_out(row)
+    return team_request_out(db, row)
 
 
 def reopen_team_request(db: Session, request_id: str) -> TeamRequestOut:
@@ -159,4 +161,4 @@ def reopen_team_request(db: Session, request_id: str) -> TeamRequestOut:
         row.updated_at = utcnow()
         db.commit()
         db.refresh(row)
-    return team_request_out(row)
+    return team_request_out(db, row)

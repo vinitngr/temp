@@ -77,6 +77,7 @@ export interface ApiFile {
 
 export interface ApiLearner {
   id: string;
+  contactId: string;
   name: string;
   email: string | null;
   phone: string;
@@ -206,6 +207,7 @@ export function toFile(file: ApiFile): CourseFile {
 export function toLearner(learner: ApiLearner): CourseLearner {
   return {
     id: learner.id,
+    contactId: learner.contactId,
     name: learner.name,
     email: text(learner.email),
     phone: learner.phone,

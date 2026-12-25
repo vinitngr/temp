@@ -39,6 +39,7 @@ class RequestActorOut(BaseModel):
 
 class TeamRequestOut(BaseModel):
     id: str
+    contactId: str | None = None
     learnerName: str | None
     phone: str
     email: str | None
