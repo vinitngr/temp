@@ -190,9 +190,7 @@ export function TeamView() {
             </label>
           ) : null}
           {canEdit ? (
-            <Button variant="pri" onClick={() => setModalMember(null)}>
-              + Add member
-            </Button>
+            <Button size="sm" variant="nav" onClick={() => setModalMember(null)}>+ New member</Button>
           ) : null}
         </div>
 

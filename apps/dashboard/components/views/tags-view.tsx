@@ -250,9 +250,7 @@ export function TagsView({ focusContactId }: { focusContactId?: string }) {
                         placeholder="New tag name"
                         onChange={(event) => setNewTagName(event.target.value)}
                       />
-                      <Button size="sm" variant="pri" disabled={busy !== null || !newTagName.trim()}>
-                        Add tag
-                      </Button>
+                      <Button size="sm" variant="nav" disabled={busy !== null || !newTagName.trim()}>+ Add tag</Button>
                     </form>
                   ) : null}
                   {canEdit ? (

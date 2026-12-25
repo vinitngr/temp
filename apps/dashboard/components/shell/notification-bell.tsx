@@ -52,7 +52,7 @@ export function NotificationBell() {
               else setError("Could not pick up this chat. It may belong to another teammate.");
             }}>Pick up & open chat</button>}
             {item.targetUrl && <a href={item.targetUrl} target="_blank" rel="noopener noreferrer" onClick={() => void read(item)}>Open chat</a>}
-            {item.contactId && <ContactLink contactId={item.contactId} className="text-[11px] font-medium text-brand hover:underline" title="Open contact profile">Contact</ContactLink>}
+            {item.contactId && <ContactLink contactId={item.contactId} className="text-[11px] font-medium text-brand hover:underline" title="Open contact profile" icon>Contact</ContactLink>}
             {item.canResolve && !resolved && <button type="button" onClick={async () => {
               if (await resolve(item)) setError("");
               else setError("Could not resolve this escalation.");

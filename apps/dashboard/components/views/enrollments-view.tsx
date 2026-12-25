@@ -12,6 +12,7 @@ import { messageOf } from "@/lib/course-api";
 import { EnrollmentModal, type EnrollmentPrefill } from "@/components/modals/enrollment-modal";
 import { DemoPendingPanel } from "@/components/views/enrollments/demo-pending-panel";
 import { EnrollmentDetailModal } from "@/components/modals/enrollment-detail-modal";
+import { Modal } from "@/components/ui/modal";
 import { Button, Chip, Kpi, Pill } from "@/components/ui/primitives";
 import { Icon } from "@/components/ui/icons";
 import { formatDateShort } from "@/lib/course-schedule";
@@ -52,8 +53,11 @@ function paymentPill(row: EnrollmentRowInfo) {
   if (order.status === "paid") return <Pill tone="success">Paid</Pill>;
   if (order.status === "failed") return <Pill tone="danger">Failed</Pill>;
   if (order.status === "cancelled") return <Pill tone="neutral">Cancelled</Pill>;
+  if (order.status === "refunded") return <Pill tone="warn">Refunded</Pill>;
+  if (order.status === "partially_refunded") return <Pill tone="warn">Partial refund</Pill>;
   if (order.overdue) return <Pill tone="danger">Overdue</Pill>;
-  return <Pill tone="warn">Awaiting</Pill>;
+  if (order.status === "pending") return <Pill tone="warn">Awaiting</Pill>;
+  return <Pill tone="neutral">{order.status.replaceAll("_", " ")}</Pill>;
 }
 
 function RowActions({
@@ -74,6 +78,9 @@ function RowActions({
   const [open, setOpen] = useState(false);
   return (
     <div className="relative flex items-center justify-end gap-1.5">
+      <ContactLink contactId={row.contactId} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-card text-ink-2 transition-colors hover:bg-col" aria-label="Open contact" title="Open contact">
+        <Icon name="user" size={14} />
+      </ContactLink>
       <button className="inline-flex h-7 items-center rounded-md border border-line bg-card px-2.5 text-[12px] font-medium text-ink transition-colors hover:bg-col" onClick={onOpen}>Details</button>
       <button aria-label="More actions" title="More actions" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-card text-ink-2 transition-colors hover:bg-col" onClick={() => setOpen((v) => !v)}>⋯</button>
       {open ? (
@@ -82,7 +89,7 @@ function RowActions({
           {row.actions.canRegenerateLink ? <button disabled={busy} className="block w-full rounded-md px-2.5 py-2 text-left text-[12px] text-ink-2 hover:bg-col disabled:opacity-50" onClick={() => { setOpen(false); onRegenerate(); }}>New payment link</button> : null}
           {row.actions.canMarkPaid ? <button disabled={busy} className="block w-full rounded-md px-2.5 py-2 text-left text-[12px] text-ink-2 hover:bg-col disabled:opacity-50" onClick={() => { setOpen(false); onMarkPaid(); }}>Mark paid</button> : null}
           {row.kind === "enrollment" ? <Link href={`/courses/${row.courseId}?tab=learners`} className="block rounded-md px-2.5 py-2 text-[12px] text-ink-2 hover:bg-col hover:no-underline" onClick={() => setOpen(false)}>Open course</Link> : null}
-          <ContactLink contactId={row.contactId} className="block w-full rounded-md px-2.5 py-2 text-left text-[12px] text-ink-2 hover:bg-col">Open contact</ContactLink>
+          <ContactLink contactId={row.contactId} className="block w-full rounded-md px-2.5 py-2 text-left text-[12px] text-ink-2 hover:bg-col" icon>Open contact</ContactLink>
           {row.actions.canDrop ? <button disabled={busy} className="block w-full rounded-md px-2.5 py-2 text-left text-[12px] text-danger hover:bg-danger-bg disabled:opacity-50" onClick={() => { setOpen(false); onDrop(); }}>Drop learner</button> : null}
         </div>
       ) : null}
@@ -112,6 +119,9 @@ export function EnrollmentsView({
   const [filter, setFilter] = useState<Pipeline>("all");
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(Boolean(autoNew));
+  const [markTarget, setMarkTarget] = useState<EnrollmentRowInfo | null>(null);
+  const [markReason, setMarkReason] = useState("");
+  const [markNote, setMarkNote] = useState("");
   const [selectedRowId, setSelectedRowId] = useState<string | null>(focusEnrollmentId ?? focusOrderId ?? null);
 
   useEffect(() => {
@@ -222,10 +232,7 @@ export function EnrollmentsView({
             <Button size="sm" variant="ghost" onClick={() => void reload()} aria-label="Refresh enrollments" title="Refresh">
               <Icon name="refresh" size={14} />
             </Button>
-            <Button size="sm" variant="pri" onClick={() => setModalOpen(true)}>
-              <Icon name="plus" size={14} />
-              New enrollment
-            </Button>
+            <Button size="sm" variant="nav" onClick={() => setModalOpen(true)}>+ New enrollment</Button>
           </div>
         </div>
 
@@ -239,7 +246,7 @@ export function EnrollmentsView({
           linkedRefundOrderId={focusEnrollmentId && selectedRow.id === focusEnrollmentId ? focusOrderId : undefined}
           onClose={closeDetails}
           onRegenerate={() => void runAction(selectedRow, regenerate, "A fresh payment link was generated")}
-          onMarkPaid={() => void runAction(selectedRow, markPaid, "Order marked paid")}
+          onMarkPaid={() => { setMarkReason(""); setMarkNote(""); setMarkTarget(selectedRow); }}
           onDrop={() => void handleDrop(selectedRow)} />}
 
         {modalOpen ? (
@@ -256,6 +263,30 @@ export function EnrollmentsView({
               return order;
             }}
           />
+        ) : null}
+
+        {markTarget ? (
+          <Modal label="Manual payment" title="Mark as paid" sub={`${markTarget.name} · ${markTarget.courseTitle}`} onClose={() => setMarkTarget(null)} width={520}
+            footer={<>
+              <Button onClick={() => setMarkTarget(null)}>Cancel</Button>
+              <Button variant="pri" disabled={actionBusy(markTarget)} onClick={() => void (async () => {
+                const row = markTarget;
+                setMarkTarget(null);
+                await runAction(row, (r) => markPaid(r, { reason: markReason.trim() || undefined, note: markNote.trim() || undefined }), "Order marked paid");
+              })()}>Mark paid</Button>
+            </>}>
+            <div className="space-y-3 px-[22px] pb-5">
+              <p className="text-[12px] text-mute">Record this only after verifying the off-platform payment. Reason is saved in activity.</p>
+              <label className="block">
+                <div className="mb-1 text-[12px] font-medium text-ink">Reason</div>
+                <input value={markReason} onChange={(e) => setMarkReason(e.target.value)} placeholder="e.g. UPI transfer verified" className="h-9 w-full rounded-lg border border-line-2 bg-card px-3 text-[13px] text-ink outline-none placeholder:text-mute focus:border-brand" />
+              </label>
+              <label className="block">
+                <div className="mb-1 text-[12px] font-medium text-ink">Note (optional)</div>
+                <textarea value={markNote} onChange={(e) => setMarkNote(e.target.value)} rows={3} placeholder="Reference / transaction id / context" className="w-full rounded-lg border border-line-2 bg-card px-3 py-2 text-[13px] text-ink outline-none placeholder:text-mute focus:border-brand" />
+              </label>
+            </div>
+          </Modal>
         ) : null}
 
         {loading ? (
@@ -317,7 +348,7 @@ export function EnrollmentsView({
                       row={row}
                       busy={actionBusy(row)}
                       onRegenerate={() => void runAction(row, regenerate, "A fresh payment link was generated")}
-                      onMarkPaid={() => void runAction(row, markPaid, "Order marked paid")}
+                      onMarkPaid={() => { setMarkReason(""); setMarkNote(""); setMarkTarget(row); }}
                       onDrop={() => void handleDrop(row)}
                       onOpen={() => openDetails(row)}
                     />

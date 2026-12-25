@@ -153,7 +153,7 @@ export function RequestsView({ focusRequestId }: { focusRequestId?: string }) {
                       <p className="mt-2 line-clamp-2 max-w-3xl text-[13px] leading-relaxed text-ink-2">{row.request}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      {row.contactId && <ContactLink contactId={row.contactId} className={buttonClass("default", "sm")} title="Open contact profile">Contact</ContactLink>}
+                      {row.contactId && <ContactLink contactId={row.contactId} className={buttonClass("default", "sm")} title="Open contact profile" icon>Contact</ContactLink>}
                       {chatUrl && <a href={chatUrl} target="_blank" rel="noreferrer" className={buttonClass("default", "sm")} title="Open chat in Kipps"><Icon name="chat" size={13} />Chat</a>}
                       <Button size="sm" variant={row.status === "open" ? "pri" : "default"} disabled={busyId === row.id} onClick={() => void updateStatus(row)}>
                         {busyId === row.id ? "Saving…" : row.status === "open" ? "Resolve" : "Reopen"}
@@ -203,7 +203,7 @@ export function RequestsView({ focusRequestId }: { focusRequestId?: string }) {
               </div>
               {selected.resolvedBy?.name ? <div className="text-[12px] text-mute">Resolved by {selected.resolvedBy.name}</div> : null}
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
-                {selected.contactId ? <ContactLink contactId={selected.contactId} className={buttonClass("default", "sm")}>Open contact</ContactLink> : null}
+                {selected.contactId ? <ContactLink contactId={selected.contactId} className={buttonClass("default", "sm")} icon>Open contact</ContactLink> : null}
                 {kippsChatUrl(selected.phone) ? <a href={kippsChatUrl(selected.phone)} target="_blank" rel="noreferrer" className={buttonClass("default", "sm")}><Icon name="chat" size={13} />Open chat in Kipps</a> : null}
                 <Button size="sm" variant={selected.status === "open" ? "pri" : "default"} disabled={busyId === selected.id} onClick={() => void updateStatus(selected)}>
                   {busyId === selected.id ? "Saving…" : selected.status === "open" ? "Mark resolved" : "Reopen"}

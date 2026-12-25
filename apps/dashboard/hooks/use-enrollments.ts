@@ -113,8 +113,8 @@ export function useEnrollments() {
   );
 
   const markPaid = useCallback(
-    (row: EnrollmentRowInfo) =>
-      runRow(row.id, () => request(actionPath(row.id, "mark-paid"), { method: "POST" })),
+    (row: EnrollmentRowInfo, payload?: { reason?: string; note?: string }) =>
+      runRow(row.id, () => request(actionPath(row.id, "mark-paid"), { method: "POST", body: JSON.stringify(payload ?? {}) })),
     [runRow]
   );
 

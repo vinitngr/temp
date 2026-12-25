@@ -12,16 +12,20 @@ def enrollment_created(db: Session, enrollment: Enrollment, actor: ActorRef | No
 
 
 def order_activity(db: Session, order: Order, event_type: str,
-                   actor: ActorRef | None = None) -> None:
+                   actor: ActorRef | None = None, *, meta_extra: dict | None = None,
+                   summary: str | None = None) -> None:
     summaries = {
         "payment.paid": "Payment received",
         "order.created": "Payment order created",
         "order.cancelled": "Payment order cancelled",
         "order.swept": "Unpaid payment order expired",
     }
+    meta = {"contactId": order.contact_id, "courseId": order.course_id,
+            "enrollmentId": order.enrollment_id, "amount": order.amount,
+            "currency": order.currency, "paidAmountMinor": order.paid_amount_minor}
+    if meta_extra:
+        meta.update(meta_extra)
     record_activity(db, type=event_type,
-                    summary=summaries.get(event_type, "Payment order updated"),
+                    summary=summary or summaries.get(event_type, "Payment order updated"),
                     actor=actor, subject_type="order", subject_id=order.id,
-                    meta={"contactId": order.contact_id, "courseId": order.course_id,
-                          "enrollmentId": order.enrollment_id, "amount": order.amount,
-                          "currency": order.currency, "paidAmountMinor": order.paid_amount_minor})
+                    meta=meta)

@@ -98,6 +98,11 @@ class PaymentLinkResponse(OkResponse):
     order: OrderOut
 
 
+class MarkPaidRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+    note: str | None = Field(default=None, max_length=1000)
+
+
 class MarkPaidResponse(OkResponse):
     row: EnrollmentRowOut
 

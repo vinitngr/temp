@@ -350,7 +350,7 @@ def regenerate_for_order(db: Session, config: Settings, gateway, order: Order) -
     return regenerate_link(db, gateway, order, payment_policy, config=config)
 
 
-def mark_order_paid(db: Session, config: Settings, order: Order, actor_id: str) -> Order:
+def mark_order_paid(db: Session, config: Settings, order: Order, actor_id: str, *, reason: str | None = None, note: str | None = None) -> Order:
     """Record an off-platform payment after an admin verified the transfer."""
     _, payment_policy = policies(db, config)
     if not payment_policy.get("allowManualMarkPaid"):
@@ -366,7 +366,13 @@ def mark_order_paid(db: Session, config: Settings, order: Order, actor_id: str) 
     tags.on_order_changed(db, order)
     actor = actor_from_id(db, actor_id)
     ensure_paid_enrollment(db, order, actor)
-    order_activity(db, order, "payment.paid", actor)
+    meta_extra = {"manual": True}
+    if reason:
+        meta_extra["reason"] = reason
+    if note:
+        meta_extra["note"] = note
+    order_activity(db, order, "payment.paid", actor, meta_extra=meta_extra,
+                   summary="Payment marked paid manually" if (reason or note) else "Payment received")
     db.commit()
     db.refresh(order)
     from kflow_api.services.background import dispatch

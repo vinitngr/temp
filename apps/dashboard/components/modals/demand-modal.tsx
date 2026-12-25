@@ -67,7 +67,7 @@ function EntryRow({ entry }: { entry: DemandEntry }) {
         </span>
         <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-mute">
           {verified && entry.contactId ? (
-            <ContactLink contactId={entry.contactId} className="inline-flex h-6 items-center rounded-md border border-line bg-card px-2 text-[11px] font-medium text-ink-2 transition-colors hover:bg-col" title="Open contact profile">Contact</ContactLink>
+            <ContactLink contactId={entry.contactId} className="inline-flex h-6 items-center rounded-md border border-line bg-card px-2 text-[11px] font-medium text-ink-2 transition-colors hover:bg-col" title="Open contact profile" icon>Contact</ContactLink>
           ) : null}
           {when(entry.createdAt)}
         </span>

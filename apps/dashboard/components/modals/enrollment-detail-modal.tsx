@@ -13,11 +13,12 @@ const when = (value: string | null) => value ? new Date(parseTs(value)).toLocale
 }) : "—";
 
 export function EnrollmentDetailModal({
-  row, busy, linkedRefundOrderId, onClose, onRegenerate, onMarkPaid, onDrop,
+  row, busy, linkedRefundOrderId, otherPaidCovers, onClose, onRegenerate, onMarkPaid, onDrop,
 }: {
   row: EnrollmentRowInfo;
   busy: boolean;
   linkedRefundOrderId?: string;
+  otherPaidCovers?: boolean;
   onClose: () => void;
   onRegenerate: () => void;
   onMarkPaid: () => void;
@@ -29,7 +30,7 @@ export function EnrollmentDetailModal({
       sub={`${row.courseTitle} · ${row.id}`} onClose={onClose} width={620}
       footer={<>
         <Link href={`/courses/${encodeURIComponent(row.courseId)}?tab=learners`} className={buttonClass("default")}>View course</Link>
-        <ContactLink contactId={row.contactId} className={buttonClass("default")}>Contact profile</ContactLink>
+        <ContactLink contactId={row.contactId} className={buttonClass("default")} icon>Contact profile</ContactLink>
         {order?.paymentUrl && row.actions.hasPaymentLink && <a href={order.paymentUrl} target="_blank" rel="noreferrer" className={buttonClass("default")}>Pay link</a>}
         {row.actions.canRegenerateLink && <Button disabled={busy} onClick={onRegenerate}>New link</Button>}
         {row.actions.canMarkPaid && <Button disabled={busy} onClick={onMarkPaid}>Mark paid</Button>}
@@ -61,7 +62,9 @@ export function EnrollmentDetailModal({
         </dl>
         {linkedRefundOrderId && <p className="mt-3 rounded-lg bg-col p-3 text-xs text-ink-2">Linked refund order: <span className="font-mono">{linkedRefundOrderId}</span>{order?.id !== linkedRefundOrderId && " · The order shown above is different. Check both payments before dropping this enrollment."}</p>}
         {order && ["refunded", "partially_refunded"].includes(order.status) && row.status !== "dropped" &&
-          <p className="mt-3 rounded-lg bg-warn-bg p-3 text-xs text-warn">A refund was recorded on this order. Check whether another payment covers the enrollment before dropping the learner.</p>}
+          <p className="mt-3 rounded-lg bg-warn-bg p-3 text-xs text-warn">
+            A refund was recorded on this order. {otherPaidCovers ? "Another paid order exists for this contact/course — do not drop unless you confirmed access should be removed." : "No other paid order was found in this list for this contact/course. Confirm before dropping the learner."}
+          </p>}
       </div>
     </Modal>
   );

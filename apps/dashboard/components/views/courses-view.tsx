@@ -82,7 +82,7 @@ export function CoursesView() {
           </div>
           <span className="flex-1" />
           {canManageCourses ? (
-            <Button variant="pri" onClick={() => router.push("/courses/new")}>+ New course</Button>
+            <Button size="sm" variant="nav" onClick={() => router.push("/courses/new")}>+ New course</Button>
           ) : null}
         </div>
 

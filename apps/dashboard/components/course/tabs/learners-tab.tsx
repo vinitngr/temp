@@ -235,6 +235,7 @@ export function LearnersTab({ detail }: { detail: CourseDetailModel }) {
                               contactId={learner.contactId}
                               className={buttonClass("default", "sm")}
                               title="Open contact profile, refunds and requests"
+                              icon
                             >
                               Contact
                             </ContactLink>

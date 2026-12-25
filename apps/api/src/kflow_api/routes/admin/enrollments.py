@@ -21,6 +21,7 @@ from kflow_api.schemas.payments import (
     EnrollmentListResponse,
     EnrollmentOrderRequest,
     EnrollmentOrderResponse,
+    MarkPaidRequest,
     MarkPaidResponse,
     PaymentLinkResponse,
 )
@@ -105,6 +106,7 @@ def regenerate_payment_link(
 @router.post("/enrollments/{row_id}/mark-paid", response_model=MarkPaidResponse)
 def mark_paid(
     row_id: str,
+    payload: MarkPaidRequest | None = None,
     actor: AuthenticatedUser = Depends(require_admin),
     db: Session = Depends(get_db),
     config: Settings = Depends(get_settings),
@@ -114,7 +116,9 @@ def mark_paid(
     order = enrollments.order_for_row(db, enrollment, order)
     if order is None:
         raise ApiError(409, "CONFLICT", "This learner has no payment order")
-    order = enrollments.mark_order_paid(db, config, order, actor.id)
+    reason = (payload.reason if payload else None) or None
+    note = (payload.note if payload else None) or None
+    order = enrollments.mark_order_paid(db, config, order, actor.id, reason=reason, note=note)
     enrollment = _get_enrollment(db, order.enrollment_id)  # mark-paid always ensures one
     return MarkPaidResponse(row=enrollment_rows.single_row(db, config, enrollment))
 

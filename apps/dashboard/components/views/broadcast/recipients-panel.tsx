@@ -151,6 +151,7 @@ export function RecipientsPanel({
                           contactId={contact.id}
                           className={buttonClass("default", "sm")}
                           title="Open contact profile, refunds and requests"
+                          icon
                         >
                           Contact
                         </ContactLink>

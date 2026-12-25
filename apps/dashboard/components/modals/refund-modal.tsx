@@ -129,7 +129,7 @@ export function RefundModal({ id }: { id: string }) {
     <ModalFooter>
       <div className="mr-auto flex flex-wrap items-center">
         {row.orderId && <Link href={`/enrollments?order=${encodeURIComponent(row.orderId)}${row.enrollmentId ? `&enrollment=${encodeURIComponent(row.enrollmentId)}` : ""}`} onClick={closeModal} className={buttonClass("default", "sm", "mr-2")}>View enrollment</Link>}
-        {row.contactId && <ContactLink contactId={row.contactId} className={buttonClass("default", "sm", "mr-2")}>Contact profile</ContactLink>}
+        {row.contactId && <ContactLink contactId={row.contactId} className={buttonClass("default", "sm", "mr-2")} icon>Contact profile</ContactLink>}
         {kippsInboxUrl ? (
           <a
             href={kippsInboxUrl}
