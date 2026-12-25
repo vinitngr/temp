@@ -117,6 +117,13 @@ export async function publishCourse(courseId: string): Promise<Course> {
   return toCourse(body.course);
 }
 
+export async function unpublishCourse(courseId: string): Promise<Course> {
+  const body = await request<{ course: ApiCourse }>(`/courses/${courseId}/unpublish`, {
+    method: "POST",
+  });
+  return toCourse(body.course);
+}
+
 export async function deleteCourse(courseId: string): Promise<string> {
   const body = await request<{ removedId: string }>(`/courses/${courseId}`, { method: "DELETE" });
   return body.removedId;

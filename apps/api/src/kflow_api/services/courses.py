@@ -138,6 +138,29 @@ def publish_course(
     return course
 
 
+def unpublish_course(
+    db: Session, course: Course, *, actor: ActorRef | None = None
+) -> Course:
+    """Live → Draft. Stops new enrollments/offers while keeping all history."""
+    previous_status = course.status
+    if course.status != "Draft":
+        course.status = "Draft"
+    if previous_status != "Draft":
+        record_activity(
+            db,
+            type="course.unpublished",
+            summary=f'Course "{course.title}" moved to draft',
+            actor=actor,
+            subject_type="course",
+            subject_id=course.id,
+            subject_label=course.title,
+            meta={"previousStatus": previous_status, "status": course.status},
+        )
+    db.commit()
+    db.refresh(course)
+    return course
+
+
 
 def _course_snapshot(course: Course) -> dict[str, object]:
     return {

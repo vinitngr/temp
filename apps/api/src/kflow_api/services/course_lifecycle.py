@@ -1,8 +1,8 @@
 from __future__ import annotations
 import re
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from kflow_db import Course, CourseAsset, CourseBatch, CourseSyllabus, Enrollment, Order
+from kflow_db import Course, CourseAsset, CourseBatch, CourseSyllabus, DemoJoiner, Enrollment, Order, RefundRequest
 from kflow_db.base import utcnow
 from kflow_api.plugins.errors import ApiError
 from kflow_api.schemas.course_inputs import (
@@ -81,17 +81,29 @@ def clear_banner(
 def delete_course(
     db: Session, course: Course, *, config=None, actor: ActorRef | None = None
 ) -> str:
-    """Delete a course and everything that hangs off it.
+    """Delete an empty course. Courses with learner/order/refund history are kept.
 
-    Batches, syllabus, assets, demo joiners, enrollments and their attendance
-    cascade with the row. Contacts survive: a person is workspace data, not
-    course data, and may be enrolled elsewhere."""
+    Hard delete is only safe for empty drafts (no enrollments, orders, demo
+    joiners, or refunds). Real courses must stay as records so enrollment,
+    payment, and refund history remains traceable; archive/close them instead.
+    """
     from kflow_api.services import tags
 
     course_id = course.id
     course_title = course.title
     previous_status = course.status
     batch_count = len(course.batches or [])
+    enrollment_count = db.scalar(select(func.count()).select_from(Enrollment).where(Enrollment.course_id == course_id)) or 0
+    order_count = db.scalar(select(func.count()).select_from(Order).where(Order.course_id == course_id)) or 0
+    demo_joiner_count = db.scalar(select(func.count()).select_from(DemoJoiner).where(DemoJoiner.course_id == course_id)) or 0
+    refund_count = db.scalar(select(func.count()).select_from(RefundRequest).where(RefundRequest.course_id == course_id)) or 0
+    if enrollment_count or order_count or demo_joiner_count or refund_count:
+        raise ApiError(
+            409,
+            "CONFLICT",
+            "Can't delete a course that has learners, orders, demo requests, or refunds. "
+            "Keep it as Draft instead so records stay intact.",
+        )
     rows = list(
         db.execute(
             select(Enrollment.id, Enrollment.contact_id).where(

@@ -83,6 +83,7 @@ EVENT_SPECS: dict[str, EventSpec] = {
     "course.created": EventSpec("courses"),
     "course.updated": EventSpec("courses", coalesce_minutes=10),
     "course.published": EventSpec("courses"),
+    "course.unpublished": EventSpec("courses"),
     "course.deleted": EventSpec("courses", "warning"),
     "batch.created": EventSpec("courses"),
     "batch.updated": EventSpec("courses", coalesce_minutes=10),

@@ -120,6 +120,19 @@ def publish_course(
     return course_detail_out(db, course)
 
 
+@router.post("/courses/{course_id}/unpublish", response_model=CourseDetailResponse)
+def unpublish_course(
+    course_id: str,
+    actor: AuthenticatedUser = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> CourseDetailResponse:
+    """Live → Draft. Stops new enrollments/offers while keeping history."""
+    course = course_service.unpublish_course(
+        db, course_service.course_or_404(db, course_id), actor=actor_from_user(actor)
+    )
+    return course_detail_out(db, course)
+
+
 @router.post("/courses/{course_id}/banner", response_model=CourseDetailResponse)
 def upload_course_banner(
     course_id: str,
@@ -166,9 +179,10 @@ def delete_course(
     db: Session = Depends(get_db),
     config: Settings = Depends(get_settings),
 ) -> CourseDeletedResponse:
-    """Remove a course and its batches, syllabus, files, joiners, enrollments.
+    """Delete an empty draft course.
 
-    Contacts are workspace data and are not deleted with the course.
+    Courses with enrollments, orders, demo requests, or refunds are blocked so
+    learner/payment history stays intact. Contacts are never deleted.
     """
     course = course_service.course_or_404(db, course_id)
     return CourseDeletedResponse(

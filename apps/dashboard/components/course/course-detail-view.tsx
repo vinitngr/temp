@@ -83,18 +83,6 @@ export function CourseDetailView({ courseId }: { courseId: string }) {
     );
   }
 
-  async function handleDelete() {
-    if (!course) return;
-    const ok = await confirm({
-      title: `Delete "${course.title}"?`,
-      message: "The course, its batches, syllabus, assets and enrollments are removed. This can't be undone.",
-      confirmLabel: "Delete course",
-      danger: true,
-    });
-    if (!ok) return;
-    const deleted = await courseActions.deleteCourse(course.id);
-    if (deleted) router.push("/courses");
-  }
 
   return (
     <>
@@ -127,23 +115,7 @@ export function CourseDetailView({ courseId }: { courseId: string }) {
               ]}
             />
           ) : null}
-          {canManageCourses && course.status === "Draft" ? (
-            <Button variant="pri" onClick={() => courseActions.publishCourse(course.id)}>
-              Publish course
-            </Button>
-          ) : null}
-          {canManageCourses ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Delete course"
-              title="Delete course"
-              className="border border-danger/35 px-2 text-danger hover:border-danger hover:text-danger"
-              onClick={() => void handleDelete()}
-            >
-              <Icon name="trash" size={15} />
-            </Button>
-          ) : null}
+
         </div>
 
         <nav className="mt-4 flex flex-wrap gap-1 border-b border-line" aria-label="Course sections">

@@ -94,29 +94,29 @@ def test_publish_transitions_and_is_idempotent(admin_client: TestClient) -> None
     assert second.json()["course"]["status"] == "Live"
 
 
-def test_delete_course_cascades_but_keeps_the_contact(admin_client: TestClient) -> None:
+def test_delete_course_is_blocked_when_course_has_history(admin_client: TestClient) -> None:
     course = create_course(admin_client, publish=True)
     batch_id = course["batches"][0]["id"]
-    learner = admin_client.post(
+    admin_client.post(
         f"/api/admin/courses/{course['id']}/learners",
         json={"name": "Asha Rao", "phone": "+919999999999", "batchId": batch_id},
-    ).json()["learner"]
-    assert (
-        admin_client.post(
-            f"/api/admin/courses/{course['id']}/batches/{batch_id}/attendance",
-            json={"learnerId": learner["id"], "date": "2026-12-12", "mark": "present"},
-        ).status_code
-        == 200
     )
+    removed = admin_client.delete(f"/api/admin/courses/{course['id']}")
+    assert removed.status_code == 409, removed.text
+    assert "Can't delete a course" in removed.json()["error"]["message"]
+    # Course and contact history remain intact.
+    assert admin_client.get(f"/api/admin/courses/{course['id']}").status_code == 200
+    contacts = admin_client.get("/api/admin/contacts", params={"search": "9999999999"})
+    assert contacts.json()["total"] == 1
+    assert len(contacts.json()["contacts"][0]["enrollments"]) == 1
 
+
+def test_delete_empty_draft_course(admin_client: TestClient) -> None:
+    course = create_course(admin_client)
     removed = admin_client.delete(f"/api/admin/courses/{course['id']}")
     assert removed.status_code == 200, removed.text
     assert removed.json()["removedId"] == course["id"]
     assert admin_client.get(f"/api/admin/courses/{course['id']}").status_code == 404
-    # The person is workspace data: deleting a course must not delete a contact.
-    contacts = admin_client.get("/api/admin/contacts", params={"search": "9999999999"})
-    assert contacts.json()["total"] == 1
-    assert contacts.json()["contacts"][0]["enrollments"] == []
 
 
 # --- Batches and holidays ---------------------------------------------------

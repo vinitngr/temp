@@ -37,6 +37,7 @@ export interface CourseActions extends PeopleActions, ContentActions {
   removeBanner: (courseId: string) => Promise<void>;
   deleteCourse: (courseId: string) => Promise<boolean>;
   publishCourse: (id: string) => Promise<void>;
+  unpublishCourse: (id: string) => Promise<void>;
   addCourseBatch: (courseId: string, input: CourseBatchInput) => Promise<boolean>;
   updateBatchDetails: (
     courseId: string,
@@ -99,7 +100,19 @@ export function useCourseSlice({ dataRef, commit, toast, hydrated, identity }: S
     async function hydrate(attempt: number): Promise<void> {
       try {
         const courses = await api.listCourses();
-        if (!cancelled) commit({ ...dataRef.current, courses });
+        if (cancelled) return;
+        // The list endpoint omits learners (include_learners=False). A direct
+        // course-detail load fetches the full aggregate in parallel via
+        // refreshCourse(); if this list response lands last it would clobber the
+        // detail-loaded learners with an empty array. Preserve them.
+        const merged = courses.map((course) => {
+          const existing = dataRef.current.courses.find((item) => item.id === course.id);
+          if (existing && existing.learners.length > 0 && course.learners.length === 0) {
+            return { ...course, learners: existing.learners };
+          }
+          return course;
+        });
+        commit({ ...dataRef.current, courses: merged });
       } catch {
         if (cancelled) return;
         if (attempt > 0) {
@@ -347,6 +360,16 @@ export function useCourseSlice({ dataRef, commit, toast, hydrated, identity }: S
   const people = useCoursePeopleSlice({ dataRef, toast, applyCourse, patchCourse });
   const content = useCourseContentSlice({ dataRef, toast, patchCourse });
 
+
+  async function unpublishCourse(courseId: string): Promise<void> {
+    try {
+      const course = await api.unpublishCourse(courseId);
+      applyCourse(course);
+      toast("Course moved to draft", `"${course.title}" won't take new enrollments.`);
+    } catch (error) {
+      toast("Could not unpublish the course", messageOf(error, "Try again in a moment."));
+    }
+  }
   return {
     createCourse,
     updateCourse,
@@ -354,6 +377,7 @@ export function useCourseSlice({ dataRef, commit, toast, hydrated, identity }: S
     removeBanner,
     deleteCourse,
     publishCourse,
+    unpublishCourse,
     addCourseBatch,
     updateBatchDetails,
     updateBatchSchedule,

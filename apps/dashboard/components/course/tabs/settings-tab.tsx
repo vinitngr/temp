@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useKFlow } from "@/hooks/use-kflow";
@@ -20,6 +21,7 @@ export function SettingsTab({ detail }: { detail: CourseDetailModel }) {
   const { confirm, dialog } = useConfirm();
   const { course } = detail;
   const canManage = canManageTeam(user?.role ?? "");
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState(course?.title ?? "");
@@ -43,6 +45,19 @@ export function SettingsTab({ detail }: { detail: CourseDetailModel }) {
   const [error, setError] = useState<string | null>(null);
 
   if (!course) return null;
+  const c = course;
+
+  async function handleDeleteCourse() {
+    const ok = await confirm({
+      title: `Delete ${c.title}?`,
+      message: "Only empty courses can be deleted. If it has enrollments, orders, demo requests, or refunds, delete will be blocked.",
+      confirmLabel: "Delete course",
+      danger: true,
+    });
+    if (!ok) return;
+    const deleted = await courseActions.deleteCourse(c.id);
+    if (deleted) router.push("/courses");
+  }
 
   async function handleUpload(file: File) {
     if (!course || uploading) return;
@@ -312,6 +327,33 @@ export function SettingsTab({ detail }: { detail: CourseDetailModel }) {
           </Button>
         </div>
       </AdminPanel>
+
+      {canManage ? (
+        <AdminPanel title="Course status" sub="Control whether this course can take new enrollments. History is never deleted.">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-col/20 px-4 py-3">
+            <div>
+              <div className="text-[13px] font-medium text-ink">{course.status === "Live" ? "Live course" : "Draft course"}</div>
+              <div className="mt-0.5 text-[12px] text-mute">{course.status === "Live" ? "New enrollments/offers are allowed. Move to draft to stop taking new people." : "This course is not live. Publish it when ready."}</div>
+            </div>
+            <div className="flex items-center gap-2">
+              {course.status === "Draft" ? (
+                <Button variant="pri" disabled={saving || uploading || removing} onClick={() => void courseActions.publishCourse(course.id)}>Publish course</Button>
+              ) : (
+                <Button disabled={saving || uploading || removing} onClick={() => void courseActions.unpublishCourse(course.id)}>Move to draft</Button>
+              )}
+            </div>
+          </div>
+          <div className="mt-4 rounded-lg border border-danger/30 bg-danger-bg/20 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[13px] font-medium text-danger">Delete course</div>
+                <div className="mt-0.5 text-[12px] text-mute">Only empty courses can be deleted. Courses with learners/orders/demo requests/refunds must stay for records.</div>
+              </div>
+              <Button variant="danger" disabled={saving || uploading || removing} onClick={() => void handleDeleteCourse()}>Delete course</Button>
+            </div>
+          </div>
+        </AdminPanel>
+      ) : null}
       {dialog}
     </div>
   );
