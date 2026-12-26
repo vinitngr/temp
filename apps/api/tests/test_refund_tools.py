@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from kflow_db import Contact, Order, RefundRequest
+from kflow_db import Contact, Course, Order, RefundRequest
 from tests.course_fixtures import create_course
 from tests.test_tool_courses_routes import api_key_headers
 
@@ -249,8 +249,13 @@ def test_verify_attaches_paid_order_after_course_was_deleted(admin_client: TestC
         db.flush()
         db.add(Order(id="ord-deleted", contact_id=contact.id, course_id=course["id"], status="paid", amount=4000))
         db.commit()
-    deleted = admin_client.delete(f"/api/admin/courses/{course['id']}")
-    assert deleted.status_code == 200, deleted.text
+    # Course deletion is blocked when it has history; simulate a legacy
+    # already-deleted course row to keep this refund edge-case test meaningful.
+    with admin_client.app.state.session_factory() as db:
+        row = db.get(Course, course["id"])
+        assert row is not None
+        db.delete(row)
+        db.commit()
     claim = admin_client.post(
         f"/api/admin/refunds/{refund_id}/actions",
         json={"action": "claim", "version": 1, "idempotencyKey": "refund-deleted-claim-001"},

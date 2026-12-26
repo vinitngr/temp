@@ -310,7 +310,7 @@ def test_drop_keeps_tag_from_another_course_enrollment(admin_client: TestClient)
         ]
 
 
-def test_deleting_course_removes_enrollment_tag_assignments(admin_client: TestClient) -> None:
+def test_deleting_course_with_learners_is_blocked_and_keeps_tags(admin_client: TestClient) -> None:
     course = create_course(admin_client, publish=True)
     admin_client.post(
         f"/api/admin/courses/{course['id']}/learners",
@@ -321,8 +321,9 @@ def test_deleting_course_removes_enrollment_tag_assignments(admin_client: TestCl
         },
     )
     deleted = admin_client.delete(f"/api/admin/courses/{course['id']}")
-    assert deleted.status_code == 200, deleted.text
+    assert deleted.status_code == 409, deleted.text
     with admin_client.app.state.session_factory() as db:
         contact = db.query(Contact).filter(Contact.phone == "+919999999999").one()
-        assert tags.contact_tags_for(db, contact.id) == []
+        slugs = [tag.slug for tag in tags.contact_tags_for(db, contact.id)]
+        assert f"enrolled-{course['id'].lower()}" in slugs
         assert db.get(Contact, contact.id) is not None

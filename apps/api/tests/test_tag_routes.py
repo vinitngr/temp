@@ -328,7 +328,7 @@ def test_sync_endpoint_skips_when_disabled_and_handles_kipps_errors(
     assert "test-key" not in failed.text
 
 
-def test_deleting_course_removes_its_tag_locally_and_in_kipps(
+def test_deleting_course_with_learners_is_blocked_and_preserves_kipps_tags(
     admin_client: TestClient, monkeypatch
 ) -> None:
     fake = FakeKipps()
@@ -358,16 +358,12 @@ def test_deleting_course_removes_its_tag_locally_and_in_kipps(
     assert kipps_contact_id in fake.contacts
     assert course_tag_id in fake.tags
     assert batch_tag_id in fake.tags
-    assert set(fake.tag_names(kipps_contact_id)) == {
-        f"batch-{course['batches'][0]['id'].lower()}",
-        "enrolled",
-        f"enrolled-{course['id'].lower()}",
-    }
 
     deleted = admin_client.delete(f"/api/admin/courses/{course['id']}")
-    assert deleted.status_code == 200, deleted.text
+    assert deleted.status_code == 409, deleted.text
     with admin_client.app.state.session_factory() as db:
-        assert [tag.slug for tag in db.query(Tag).all()] == ["enrolled"]
-    assert course_tag_id not in fake.tags
-    assert batch_tag_id not in fake.tags
-    assert fake.tag_names(kipps_contact_id) == []
+        slugs = [tag.slug for tag in db.query(Tag).all()]
+        assert f"enrolled-{course['id'].lower()}" in slugs
+        assert f"batch-{course['batches'][0]['id'].lower()}" in slugs
+    assert course_tag_id in fake.tags
+    assert batch_tag_id in fake.tags
