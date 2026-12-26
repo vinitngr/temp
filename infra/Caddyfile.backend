@@ -1,0 +1,12 @@
+{
+    email {$ACME_EMAIL}
+    auto_https disable_redirects
+}
+
+https://kflowb.orcn.dev {
+    reverse_proxy api:8000
+}
+
+http://kflowb.orcn.dev {
+    reverse_proxy api:8000
+}

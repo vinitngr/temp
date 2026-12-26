@@ -107,13 +107,9 @@ ci: api-test email-test web-check web-build
 docker-up:
     docker compose -f infra/docker-compose.yml up --build
 
-# Stop the stack (keeps the SQLite volume).
+# Stop the stack (keeps the host SQLite directory).
 docker-down:
     docker compose -f infra/docker-compose.yml down
-
-# Stop the stack and wipe the SQLite volume.
-docker-reset:
-    docker compose -f infra/docker-compose.yml down -v
 
 # Follow API + dashboard logs.
 docker-logs:

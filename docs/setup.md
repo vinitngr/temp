@@ -117,7 +117,11 @@ First boot on a fresh volume prints the Owner claim link in the API logs:
 docker compose -f infra/docker-compose.yml logs -f api
 ```
 
-The SQLite database lives in the named volume `kflow-data` at `/app/data`.
+The SQLite database lives on the host at `data/kflow.db` by default. Export
+`KFLOW_DATA_DIR` as an absolute path to store it elsewhere, or pass
+`--env-file infra/.env` to the Compose command when using that file.
+For a VM, also set `KFLOW_PUBLIC_URL` and `KFLOW_API_PUBLIC_URL` to the
+externally reachable host and ports before startup.
 Optional credentials (`KIPPS_API_TOKEN`, `KIPPS_TOOL_KEY`,
 `KFLOW_BREVO_API_KEY`, …) can be exported in your shell or placed in
 `infra/.env`.
@@ -126,7 +130,6 @@ Optional credentials (`KIPPS_API_TOKEN`, `KIPPS_TOOL_KEY`,
 just docker-up       # build + start
 just docker-logs     # follow api + dashboard logs
 just docker-down     # stop, keep data
-just docker-reset    # stop + wipe the database volume
 ```
 
 See [`../infra/README.md`](../infra/README.md) for Compose troubleshooting and

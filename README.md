@@ -344,6 +344,44 @@ kflow/
 └─ .env.example
 ```
 
+## Run with Docker
+
+```bash
+# 1) Create env file for infra
+cp infra/production.env.example infra/.env
+# set at least: ACME_EMAIL, KFLOW_EMAIL_LINK_SECRET, KFLOW_JWT_SECRET
+# optional: KIPPS_API_TOKEN, KIPPS_TOOL_KEY, KFLOW_BREVO_API_KEY
+```
+
+**Backend (API + Caddy, uses published Docker Hub image):**
+```bash
+docker compose -f infra/docker-compose.backend.yml --env-file infra/.env up -d
+```
+
+**Full stack (API image + dashboard build + Caddy):**
+```bash
+docker compose -f infra/docker-compose.prod.yml --env-file infra/.env up -d
+```
+
+**Plain Docker (backend only, no compose):**
+```bash
+docker run -d --name kflow-api \
+  -p 8000:8000 \
+  -e KFLOW_ENV=production \
+  -e KFLOW_DATABASE_URL=sqlite:////app/data/kflow.db \
+  -e KFLOW_PUBLIC_URL=https://kflowf.orcn.dev \
+  -e KFLOW_API_PUBLIC_URL=https://kflowb.orcn.dev \
+  -e KFLOW_CORS_ORIGINS=https://kflowf.orcn.dev \
+  -e KFLOW_JWT_SECRET=replace-with-a-long-random-secret \
+  -e KFLOW_EMAIL_LINK_SECRET=replace-with-a-long-random-secret \
+  -e KIPPS_API_TOKEN=... \
+  -e KIPPS_TOOL_KEY=... \
+  -v "$(pwd)/data:/app/data" \
+  vinitngr/kflow_api:latest
+```
+
+Notes: backend image is `vinitngr/kflow_api:latest`. `backend.yml` publishes 80/443 via Caddy; plain Docker exposes API on `:8000` (put your own proxy/tunnel in front for HTTPS).
+
 ## What's next
 
 | Stage | Items |

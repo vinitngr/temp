@@ -14,6 +14,7 @@ name: kflow
 
 services:
   api:
+    image: vinitngr/kflow_api:latest
     build:
       context: ..
       dockerfile: infra/Dockerfile.api
@@ -47,9 +48,9 @@ services:
       KIPPS_CONTACT_SYNC_ENABLED: ${KIPPS_CONTACT_SYNC_ENABLED:-true}
       KIPPS_TOOL_KEY: ${KIPPS_TOOL_KEY:-}
     ports:
-      - "8000:8000"
+      - "${KFLOW_API_PORT:-8000}:8000"
     volumes:
-      - kflow-data:/app/data
+      - ${KFLOW_DATA_DIR:-../data}:/app/data
     restart: unless-stopped
 
   dashboard:
@@ -62,11 +63,8 @@ services:
       KFLOW_API_URL: http://api:8000
       KFLOW_SESSION_COOKIE_NAME: ${KFLOW_SESSION_COOKIE_NAME:-kflow_session}
     ports:
-      - "3000:3000"
+      - "${KFLOW_DASHBOARD_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
-
-volumes:
-  kflow-data:

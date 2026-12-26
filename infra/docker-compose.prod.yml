@@ -1,0 +1,48 @@
+name: kflow
+
+services:
+  api:
+    image: vinitngr/kflow_api:latest
+    pull_policy: always
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      KFLOW_ENV: production
+      KFLOW_DATABASE_URL: sqlite:////app/data/kflow.db
+      KFLOW_PUBLIC_URL: https://kflowf.orcn.dev
+      KFLOW_API_PUBLIC_URL: https://kflowb.orcn.dev
+      KFLOW_EMAIL_LINK_SECRET: ${KFLOW_EMAIL_LINK_SECRET:?Set KFLOW_EMAIL_LINK_SECRET in infra/.env}
+      KFLOW_CORS_ORIGINS: https://kflowf.orcn.dev
+    volumes:
+      - ${KFLOW_DATA_DIR:-../data}:/app/data
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.dashboard
+      args:
+        KFLOW_API_URL: http://api:8000
+    environment:
+      KFLOW_API_URL: http://api:8000
+      KFLOW_SESSION_COOKIE_NAME: ${KFLOW_SESSION_COOKIE_NAME:-kflow_session}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in infra/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - ${KFLOW_CERTS_DIR:-../certs}:/data
+    depends_on:
+      - dashboard
+      - api
+    restart: unless-stopped

@@ -35,6 +35,7 @@ venv/
 
 # local SQLite database
 data/
+certs/
 
 # misc
 .DS_Store
