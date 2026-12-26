@@ -28,7 +28,7 @@ export function LoginView({ next }: { next: string }) {
   };
 
   return (
-    <AuthCard title="Sign in" subtitle="Use your KFlow account to continue.">
+    <AuthCard title="Sign in" subtitle="Use your workspace account to continue.">
       {error ? (
         <div role="alert" className="mb-4 rounded-lg bg-danger-bg px-3 py-2.5 text-[12.5px] leading-snug text-danger">
           {error}
@@ -79,7 +79,7 @@ export function LoginView({ next }: { next: string }) {
       </form>
 
       <p className="mt-5 text-center text-[11.5px] leading-relaxed text-mute">
-        Need an account? Ask a KFlow admin to send you an invite.
+        Need an account? Ask your workspace admin to send you an invite.
       </p>
     </AuthCard>
   );

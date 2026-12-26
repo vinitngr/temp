@@ -55,6 +55,38 @@ def invite_email(
     return EmailMessage(to=(to,), subject=subject, text=text, html=html)
 
 
+def password_reset_email(
+    *,
+    to: str,
+    workspace_name: str,
+    reset_url: str,
+    ttl_minutes: int,
+) -> EmailMessage:
+    """Password reset link for an existing team member."""
+    ws = workspace_name.strip() or "KFlow"
+    subject = f"Reset your {ws} password"
+    text = (
+        "Hi,\n\n"
+        f"A password reset was requested for your {ws} account on KFlow.\n\n"
+        f"Reset your password:\n{reset_url}\n\n"
+        f"This link works once and expires in {max(1, ttl_minutes)} minutes. "
+        "If you did not request this, you can ignore this email.\n\n"
+        f"— {ws}"
+    )
+    button = _BUTTON.format(url=escape(reset_url, quote=True), label="Reset password")
+    html = (
+        '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;">'
+        '<h2 style="margin:0 0 12px;font-size:19px;">Reset your password</h2>'
+        '<p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#374151;">'
+        f"A password reset was requested for your <b>{escape(ws)}</b> account on KFlow.</p>"
+        f'<p style="margin:0 0 18px;">{button}</p>'
+        '<p style="margin:0;font-size:12px;color:#6b7280;">This link works once and '
+        f"expires in {max(1, ttl_minutes)} minutes. If you did not request this, you can ignore this email.</p>"
+        "</div>"
+    )
+    return EmailMessage(to=(to,), subject=subject, text=text, html=html)
+
+
 def escalation_email(
     *,
     to: str,

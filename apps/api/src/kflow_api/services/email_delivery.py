@@ -37,3 +37,23 @@ def send_test_email(sender: EmailSender, *, to: str, workspace_name: str):
         ),
     )
     return sender.send(message)
+
+
+def send_password_reset_email(
+    sender: EmailSender,
+    *,
+    to: str,
+    workspace_name: str,
+    reset_url: str,
+    ttl_minutes: int,
+):
+    from kflow_email import password_reset_email
+
+    return sender.send(
+        password_reset_email(
+            to=to,
+            workspace_name=workspace_name,
+            reset_url=reset_url,
+            ttl_minutes=ttl_minutes,
+        )
+    )

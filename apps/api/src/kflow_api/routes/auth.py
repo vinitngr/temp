@@ -34,6 +34,12 @@ from kflow_api.services.auth import (
 )
 from kflow_api.services.branding import LOGO_URL, has_logo
 from kflow_api.services.settings import get_workspace_settings
+
+from kflow_api.services.email_delivery import build_sender, send_password_reset_email
+from kflow_email import EmailConfigError, EmailSendError
+import logging
+
+logger = logging.getLogger("kflow.auth")
 from kflow_api.services.team import claim_workspace, get_or_create_profile, pending_claim_token
 from kflow_db import TeamProfile
 
@@ -100,6 +106,14 @@ def logout(
     return OkResponse()
 
 
+@router.get("/workspace", response_model=WorkspaceOut)
+def workspace(
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> WorkspaceOut:
+    return _workspace_out(db, settings)
+
+
 @router.get("/me", response_model=AuthResponse)
 def me(
     user: AuthenticatedUser = Depends(get_current_user),
@@ -123,7 +137,7 @@ def me(
 
 
 @router.post("/forgot-password", response_model=ForgotPasswordResponse)
-def forgot_password(
+async def forgot_password(
     payload: ForgotPasswordRequest,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
@@ -137,8 +151,29 @@ def forgot_password(
             purpose="reset",
             ttl_minutes=settings.password_token_ttl_minutes,
         )
-        if settings.can_expose_password_links:
-            reset_url = f"{settings.public_url.rstrip('/')}/reset-password?token={raw_token}"
+        reset_url = f"{settings.public_url.rstrip('/')}/reset-password?token={raw_token}"
+        email_sent = False
+        try:
+            sender, ws = build_sender(db, settings)
+            result = await send_password_reset_email(
+                sender,
+                to=user.email,
+                workspace_name=ws.workspace_name,
+                reset_url=reset_url,
+                ttl_minutes=settings.password_token_ttl_minutes,
+            )
+            email_sent = bool(result.delivered)
+        except (EmailConfigError, EmailSendError) as exc:
+            logger.warning("Password reset email not sent for user_id=%s: %s", user.id, type(exc).__name__)
+        # Dev convenience: expose the link when email isn't configured/sent and
+        # the environment explicitly allows it. Never expose in production.
+        if not (email_sent or settings.can_expose_password_links):
+            reset_url = None
+        elif email_sent and not settings.can_expose_password_links:
+            reset_url = None
+        elif not email_sent and settings.can_expose_password_links:
+            # keep reset_url for dev fallback
+            pass
     return ForgotPasswordResponse(resetUrl=reset_url)
 
 

@@ -31,10 +31,34 @@ api:
         .venv/bin/pip install --upgrade pip -q
         .venv/bin/pip install -r requirements.txt
     fi
+    # Dev defaults (override shell/.env URL/env values so local runs don't need edits).
+    export KFLOW_ENV=development
+    export KFLOW_PUBLIC_URL="http://localhost:3000"
+    export KFLOW_API_PUBLIC_URL="http://localhost:8000"
+    export KFLOW_CORS_ORIGINS="http://localhost:3000"
+    export KFLOW_COOKIE_SECURE="false"
     # The notifications SSE stream holds an open connection. Without a graceful
     # shutdown timeout, `--reload` waits for that connection forever (browser
     # EventSource never closes on its own). 3s bounds the restart.
     exec .venv/bin/uvicorn kflow_api.main:app --reload --timeout-graceful-shutdown 3
+
+# Run the API in production mode (tunnel/domain URLs). Keep secrets in .env.
+api-prod:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd apps/api
+    if [ ! -x .venv/bin/uvicorn ]; then
+        echo "venv not ready — run 'just api-install' once" >&2
+        python3 -m venv .venv
+        .venv/bin/pip install --upgrade pip -q
+        .venv/bin/pip install -r requirements.txt
+    fi
+    export KFLOW_ENV=production
+    export KFLOW_PUBLIC_URL="https://kflowf.orcn.dev"
+    export KFLOW_API_PUBLIC_URL="https://kflowb.orcn.dev"
+    export KFLOW_CORS_ORIGINS="https://kflowf.orcn.dev"
+    export KFLOW_COOKIE_SECURE="true"
+    exec .venv/bin/uvicorn kflow_api.main:app --host 0.0.0.0 --port 8000
 
 # Run the API test suite.
 api-test:
@@ -94,7 +118,20 @@ web-check:
 
 # Production build of the dashboard.
 web-build:
-    cd apps/dashboard && bun run build
+    cd apps/dashboard && KFLOW_API_URL="${KFLOW_API_URL:-https://kflowb.orcn.dev}" bun run build
+
+# Start the dashboard production server (run web-build first).
+web-start:
+    cd apps/dashboard && KFLOW_API_URL="${KFLOW_API_URL:-https://kflowb.orcn.dev}" bun run start -- -H 0.0.0.0 -p 3000
+
+# Build + start dashboard in production mode.
+web-prod:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd apps/dashboard
+    export KFLOW_API_URL="${KFLOW_API_URL:-https://kflowb.orcn.dev}"
+    bun run build
+    exec bun run start -- -H 0.0.0.0 -p 3000
 
 # Everything CI runs, locally.
 ci: api-test email-test web-check web-build
