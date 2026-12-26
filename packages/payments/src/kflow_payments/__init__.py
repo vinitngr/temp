@@ -1,6 +1,7 @@
 """Provider-neutral payments boundary plus the Razorpay test adapter."""
 
 from .factory import create_gateway
+from .kflow_test_gateway import KflowTestGateway
 from .models import (
     PaymentConfigError,
     PaymentFailed,
@@ -26,6 +27,7 @@ __all__ = [
     "HttpResponse",
     "HttpTransport",
     "HttpxTransport",
+    "KflowTestGateway",
     "PaymentConfigError",
     "PaymentFailed",
     "PaymentGateway",

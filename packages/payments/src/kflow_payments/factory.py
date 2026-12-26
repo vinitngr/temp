@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .models import PaymentConfigError, PaymentGateway
+from .kflow_test_gateway import KflowTestGateway
 from .razorpay import RazorpayTestGateway
 from .transport import HttpTransport
 
@@ -13,6 +14,9 @@ def create_gateway(
     razorpay_key_id: str = "",
     razorpay_key_secret: str = "",
     razorpay_webhook_secret: str = "",
+    api_public_url: str = "",
+    webhook_url: str = "",
+    test_webhook_secret: str = "",
     transport: HttpTransport | None = None,
     webhook_tolerance_seconds: int = 86_400,
 ) -> PaymentGateway:
@@ -22,6 +26,14 @@ def create_gateway(
             key_id=razorpay_key_id.strip(),
             key_secret=razorpay_key_secret.strip(),
             webhook_secret=razorpay_webhook_secret.strip(),
+            transport=transport,
+            webhook_tolerance_seconds=webhook_tolerance_seconds,
+        )
+    if name == "test":
+        return KflowTestGateway(
+            api_public_url=api_public_url.strip(),
+            webhook_url=webhook_url.strip(),
+            webhook_secret=test_webhook_secret.strip(),
             transport=transport,
             webhook_tolerance_seconds=webhook_tolerance_seconds,
         )

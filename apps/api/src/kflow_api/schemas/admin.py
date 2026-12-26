@@ -101,6 +101,7 @@ class PaymentGatewayOut(BaseModel):
     razorpayKeyId: str
     razorpayKeySecretConfigured: bool
     razorpayWebhookSecretConfigured: bool
+    testUpiId: str = ""
 
 
 class AdminSettingsOut(BaseModel):

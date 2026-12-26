@@ -1,6 +1,21 @@
-# Payments (orders, Razorpay test mode)
+# Payments (orders, Razorpay test mode, built-in test checkout)
 
 How money moves: enroll → order → payment link → gateway webhook → paid.
+
+## Providers
+
+- **none**: no gateway configured; enrollment link creation returns 503.
+- **razorpay**: Razorpay test-mode payment links (keys in Settings → Payments).
+- **test**: KFlow's own demo gateway. No credentials or third-party account.
+  `create_payment_link` returns `{KFLOW_API_PUBLIC_URL}/api/misc/test-pay/{link_id}`.
+  That page is HTML served by the API, shows order/course/learner/amount/expiry,
+  a blurred mock QR placeholder, and a Pay button. Clicking Pay (with a loader)
+  POSTs to `/api/misc/test-pay/{link_id}/pay`, which builds a signed
+  `payment.captured` event and POSTs it to the real
+  `{KFLOW_API_PUBLIC_URL}/api/payments/webhook`. The normal webhook signature
+  check, dedupe, and order/enrollment updates then run. Expired links show an
+  expired state and refuse to pay (410). Optional `testUpiId` is display-only.
+  Signing secret: `KFLOW_TEST_PAYMENT_WEBHOOK_SECRET` (test-only override).
 
 ## Layers
 

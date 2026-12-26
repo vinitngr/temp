@@ -93,7 +93,18 @@ def call_gateway(func):
         raise payment_error(exc) from exc
 
 
-def gateway_for_workspace(db: Session, *, provider, key_id, key_secret, webhook_secret, transport) -> PaymentGateway:
+def gateway_for_workspace(
+    db: Session,
+    *,
+    provider,
+    key_id,
+    key_secret,
+    webhook_secret,
+    transport,
+    api_public_url: str = "",
+    webhook_url: str = "",
+    test_webhook_secret: str = "",
+) -> PaymentGateway:
     """Build the configured gateway from the workspace settings row.
 
     Raises 503 CONFIG_ERROR when the workspace has no complete configuration;
@@ -111,6 +122,9 @@ def gateway_for_workspace(db: Session, *, provider, key_id, key_secret, webhook_
             razorpay_key_id=key_id,
             razorpay_key_secret=key_secret,
             razorpay_webhook_secret=webhook_secret,
+            api_public_url=api_public_url,
+            webhook_url=webhook_url,
+            test_webhook_secret=test_webhook_secret,
             transport=transport,
         )
     except Exception as exc:  # invalid/disabled credentials

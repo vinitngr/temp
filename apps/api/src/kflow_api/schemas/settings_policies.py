@@ -39,10 +39,12 @@ class PaymentGatewaySettings(BaseModel):
     Secrets are write-only — GET responses carry `configured` flags instead.
     """
 
-    provider: Literal["none", "razorpay"] = "none"
+    provider: Literal["none", "razorpay", "test"] = "none"
     razorpayKeyId: str = Field("", max_length=120)
     razorpayKeySecret: str = Field("", max_length=200)
     razorpayWebhookSecret: str = Field("", max_length=200)
+    # Optional display text on the built-in test checkout page (never charged).
+    testUpiId: str = Field("", max_length=120)
 
 
 class PaymentPolicySettings(BaseModel):

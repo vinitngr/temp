@@ -204,6 +204,7 @@ def test_gateway_settings_require_test_keys_and_never_echo_secrets(
         "razorpayKeyId": KEY_ID,
         "razorpayKeySecretConfigured": True,
         "razorpayWebhookSecretConfigured": True,
+        "testUpiId": "",
     }
     serialized = json.dumps(settings)
     assert KEY_SECRET not in serialized

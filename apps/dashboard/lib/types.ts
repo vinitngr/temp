@@ -448,13 +448,15 @@ export interface PaymentPolicySection {
 }
 
 export interface PaymentGatewaySection {
-  provider: "none" | "razorpay";
+  provider: "none" | "razorpay" | "test";
   razorpayKeyId: string;
   /** Write-only: GET responses never include secrets, and blank keeps stored. */
   razorpayKeySecret: string;
   razorpayWebhookSecret: string;
   razorpayKeySecretConfigured: boolean;
   razorpayWebhookSecretConfigured: boolean;
+  /** Optional display text on the built-in test checkout page. */
+  testUpiId: string;
 }
 
 export interface DemoPolicySection {

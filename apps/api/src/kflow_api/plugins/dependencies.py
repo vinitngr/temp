@@ -91,6 +91,9 @@ def get_payment_gateway(request: Request, db: Session = Depends(get_db)):
             key_secret=str(gateway.get("razorpayKeySecret") or ""),
             webhook_secret=str(gateway.get("razorpayWebhookSecret") or ""),
             transport=getattr(request.app.state, "payment_transport", None),
+            api_public_url=settings.api_public_url,
+            webhook_url=settings.payment_webhook_url,
+            test_webhook_secret=settings.test_payment_webhook_secret,
         )
     except PaymentConfigError as exc:
         raise ApiError(503, "CONFIG_ERROR", str(exc)) from exc

@@ -50,7 +50,30 @@ class HttpxTransport:
             raise PaymentTransportTimeout("The payment gateway timed out") from exc
         except httpx.HTTPError as exc:
             raise PaymentTransportError("Could not reach the payment gateway") from exc
+        return self._response(response)
 
+    def post_bytes(
+        self,
+        url: str,
+        *,
+        content: bytes,
+        headers: Mapping[str, str],
+        timeout: float,
+    ) -> HttpResponse:
+        """POST pre-serialized bytes, preserving exact body for HMAC signatures."""
+        try:
+            if self._client is not None:
+                response = self._client.post(url, content=content, headers=dict(headers), timeout=timeout)
+            else:
+                response = httpx.post(url, content=content, headers=dict(headers), timeout=timeout)
+        except httpx.TimeoutException as exc:
+            raise PaymentTransportTimeout("The payment gateway timed out") from exc
+        except httpx.HTTPError as exc:
+            raise PaymentTransportError("Could not reach the payment gateway") from exc
+        return self._response(response)
+
+    @staticmethod
+    def _response(response: httpx.Response) -> HttpResponse:
         try:
             body = response.json()
         except ValueError as exc:

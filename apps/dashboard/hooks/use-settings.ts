@@ -44,6 +44,7 @@ function sliceOf(doc: AdminSettingsDoc, section: SettingsSection): object {
         razorpayKeyId: doc.paymentGateway.razorpayKeyId,
         razorpayKeySecret: doc.paymentGateway.razorpayKeySecret,
         razorpayWebhookSecret: doc.paymentGateway.razorpayWebhookSecret,
+        testUpiId: doc.paymentGateway.testUpiId,
       };
     case "demoPolicy":
       return doc.demoPolicy;
@@ -61,6 +62,7 @@ function gatewayPayload(gateway: AdminSettingsDoc["paymentGateway"]): Record<str
   const payload: Record<string, unknown> = {
     provider: gateway.provider,
     razorpayKeyId: gateway.razorpayKeyId.trim(),
+    testUpiId: gateway.testUpiId.trim(),
   };
   if (gateway.razorpayKeySecret) payload.razorpayKeySecret = gateway.razorpayKeySecret;
   if (gateway.razorpayWebhookSecret) payload.razorpayWebhookSecret = gateway.razorpayWebhookSecret;
@@ -82,6 +84,7 @@ function normalize(doc: AdminSettingsDoc): AdminSettingsDoc {
       razorpayWebhookSecret: "",
       razorpayKeySecretConfigured: Boolean(gateway?.razorpayKeySecretConfigured),
       razorpayWebhookSecretConfigured: Boolean(gateway?.razorpayWebhookSecretConfigured),
+      testUpiId: gateway?.testUpiId ?? "",
     },
   };
 }

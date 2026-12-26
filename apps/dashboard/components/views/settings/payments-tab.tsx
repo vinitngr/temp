@@ -25,7 +25,7 @@ function CodeChip({ value }: { value: string }) {
  * Settings → Payments: the org-owned gateway account plus the payment policy.
  *
  * Secrets are write-only (the API never echoes them) and blank inputs keep the
- * stored value. Only Razorpay test mode is accepted for now.
+ * stored value. Razorpay test mode and KFlow's own Test checkout are supported.
  */
 export function PaymentsTab({
   doc,
@@ -51,13 +51,13 @@ export function PaymentsTab({
       <SettingsCard>
         <SettingsHead
           title="Payment gateway"
-          desc="This workspace's own Razorpay account — money lands in your account. Test mode only for now; live keys are rejected."
+          desc="Choose Razorpay test mode or KFlow's built-in Test checkout. Money for Razorpay lands in your account; Test collects nothing."
           aside={
             <Pill tone={configured ? "success" : "warn"}>{configured ? "Configured" : "Not configured"}</Pill>
           }
         />
         <SettingsBody>
-          <SettingRow title="Provider" desc="Razorpay payment links today; more gateways later.">
+          <SettingRow title="Provider" desc="Razorpay payment links, or a self-hosted test checkout for demos.">
             <Select
               className={`${settingsInput} w-56`}
               value={gateway.provider}
@@ -66,6 +66,7 @@ export function PaymentsTab({
               options={[
                 { value: "none", label: "Not set up" },
                 { value: "razorpay", label: "Razorpay (test mode)" },
+                { value: "test", label: "Test (KFlow own)" },
               ]}
               onChange={(value) => onGatewayChange({ ...gateway, provider: value as typeof gateway.provider })}
             />
@@ -127,12 +128,53 @@ export function PaymentsTab({
                 </div>
               </SettingRow>
             </>
-          ) : (
+          ) : null}
+
+          {gateway.provider === "test" ? (
+            <>
+              <SettingRow
+                title="UPI ID (optional)"
+                desc="Shown next to the mock QR on the test checkout page. Nothing is charged."
+              >
+                <input
+                  className={`${settingsInput} w-64 font-mono`}
+                  value={gateway.testUpiId}
+                  disabled={!canEdit}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="demo@upi"
+                  onChange={(event) => onGatewayChange({ ...gateway, testUpiId: event.target.value })}
+                />
+              </SettingRow>
+              <SettingRow
+                title="Webhook URL"
+                desc="The test checkout page calls this real webhook URL when Pay is clicked — no external setup needed."
+              >
+                <div className="flex items-center gap-2">
+                  <CodeChip value={server?.paymentWebhookUrl ?? "—"} />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={!server?.paymentWebhookUrl}
+                    onClick={() => {
+                      if (!server?.paymentWebhookUrl) return;
+                      void navigator.clipboard?.writeText(server.paymentWebhookUrl);
+                      toast("Webhook URL copied", undefined);
+                    }}
+                  >
+                    Copy
+                  </Button>
+                </div>
+              </SettingRow>
+            </>
+          ) : null}
+
+          {gateway.provider === "none" ? (
             <SettingRow
               title="No gateway yet"
-              desc="Pick Razorpay (test mode), paste the test keys, and add the webhook URL in the Razorpay dashboard to start collecting payments."
+              desc="Pick Razorpay (test mode) or Test (KFlow own) to start creating payment links."
             />
-          )}
+          ) : null}
         </SettingsBody>
       </SettingsCard>
 

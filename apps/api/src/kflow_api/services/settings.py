@@ -146,8 +146,11 @@ def payment_gateway_of(ws: WorkspaceSettings) -> dict[str, object]:
 
 
 def payment_gateway_configured(gateway: dict[str, object]) -> bool:
-    """A gateway is usable only with every Razorpay credential present."""
-    if str(gateway.get("provider") or "none") != "razorpay":
+    """Razorpay needs all test credentials; the built-in test gateway needs none."""
+    provider = str(gateway.get("provider") or "none")
+    if provider == "test":
+        return True
+    if provider != "razorpay":
         return False
     return all(
         str(gateway.get(field) or "").strip()
@@ -226,6 +229,7 @@ def admin_settings_response(
                 razorpayWebhookSecretConfigured=bool(
                     str(payment_gateway.get("razorpayWebhookSecret") or "").strip()
                 ),
+                testUpiId=str(payment_gateway.get("testUpiId") or ""),
             ),
             demoPolicy=DemoPolicySettings(**demo_policy),
             notifications=NotificationSettings(**notifications),
@@ -390,6 +394,8 @@ def _merge_gateway_secrets(
         section.razorpayKeySecret = str(stored.get("razorpayKeySecret") or "")
     if "razorpayWebhookSecret" not in sent:
         section.razorpayWebhookSecret = str(stored.get("razorpayWebhookSecret") or "")
+    if "testUpiId" not in sent:
+        section.testUpiId = str(stored.get("testUpiId") or "")
     return section
 
 

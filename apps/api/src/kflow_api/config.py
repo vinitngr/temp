@@ -105,6 +105,10 @@ class Settings(BaseSettings):
     # has no Owner yet. The URL is printed to the API log on boot.
     bootstrap_token: str = ""
 
+    # Signs the test gateway's simulated inbound webhook. Test provider only;
+    # override in deployments so test webhooks cannot be forged.
+    test_payment_webhook_secret: str = "kflow-test-webhook-secret"
+
     @property
     def is_production(self) -> bool:
         return self.env.lower() == "production"
